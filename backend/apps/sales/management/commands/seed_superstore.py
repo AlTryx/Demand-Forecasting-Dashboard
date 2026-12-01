@@ -1,124 +1,114 @@
+import os
+import secrets
+from decimal import Decimal
+
 import pandas as pd
-from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
 from apps.businesses.models import Business
 from apps.products.models import Product
-from apps.sales.models import Order, OrderLine
+from apps.sales.models import DailySales
 from apps.users.models import BusinessUser
 
 User = get_user_model()
 
+STORES = 3
+ITEMS = 20
+PRICE = Decimal("19.99")
+STARTING_STOCK = 500
+ADMIN_PASSWORD_ENV = "SEED_ADMIN_PASSWORD"
+
+
+def demo_business_name(store_id) -> str:
+    return f"Demo store {store_id}"
+
+
 class Command(BaseCommand):
-    help = "Seeds the database using the real Kaggle Store Demand Dataset (train.csv)"
+    help = (
+        "Loads demo sales from the Kaggle Store Item Demand dataset (train.csv) into "
+        f"{STORES} demo stores with {ITEMS} products each. Only runs with DEBUG=True. "
+        "Re-running replaces the demo stores and leaves every other business alone."
+    )
 
     def add_arguments(self, parser):
-        parser.add_argument('csv_path', type=str, help="Path to train.csv")
+        parser.add_argument("csv_path", type=str, help="Path to train.csv")
 
     def handle(self, *args, **options):
-        csv_path = options['csv_path']
+        if not settings.DEBUG:
+            raise CommandError("seed_superstore only runs with DEBUG=True; it deletes and recreates demo data.")
 
-        # Loading the csv kaggle data
-        df = pd.read_csv(csv_path)
-        df['date'] = pd.to_datetime(df['date'])
-        df = df.sort_values(by='date')
+        #Load the csv Kaggle data
+        try:
+            df = pd.read_csv(options["csv_path"], parse_dates=["date"])
+        except FileNotFoundError:
+            raise CommandError(f"File not found: {options['csv_path']}")
 
-        self.stdout.write(f"Successfully loaded {len(df)} transactions")
+        stores = sorted(df["store"].unique())[:STORES]
+        items = sorted(df["item"].unique())[:ITEMS]
+        rows = df[df["store"].isin(stores) & df["item"].isin(items)]
 
         with transaction.atomic():
-            Order.objects.all().delete()
-            Product.objects.all().delete()
-            Business.objects.all().delete()
+            Business.objects.filter(name__in=[demo_business_name(s) for s in stores]).delete()
+            admin, password = self._get_or_create_admin()
 
-            base_user = User.objects.filter(is_superuser=True).first()
-            if not base_user:
-                base_user = User.objects.create_superuser(
-                    username="admin",
-                    email="admin@dashboard.com",
-                    password="adminpassword123",
-                    first_name="Admin",
-                    last_name="User"
+            product_ids = {}
+            for store_id in stores:
+                business = Business.objects.create(name=demo_business_name(store_id))
+                membership = BusinessUser.objects.create(
+                    user=admin, business=business, role=BusinessUser.Roles.OWNER
                 )
+                business.owner = membership
+                business.save(update_fields=["owner"])
+                if admin.active_business_id is None:
+                    admin.active_business = business
+                    admin.save(update_fields=["active_business"])
 
-            unique_stores = sorted(df['store'].unique())[:3]
-            business_cache = {}
-
-            for store_id in unique_stores:
-                business, _ = Business.objects.get_or_create(
-                    id=store_id,
-                    defaults={"name": f"Магазин Network - Обект #{store_id}"}
-                )
-
-                business_user, _ = BusinessUser.objects.get_or_create(
-                    user=base_user,
-                    business=business,
-                    defaults={"role": BusinessUser.Roles.OWNER}
-                )
-                if not business.owner_id:
-                    business.owner = business_user
-                    business.save()
-                if base_user.active_business_id is None:
-                    base_user.active_business = business
-                    base_user.save(update_fields=["active_business"])
-
-                business_cache[store_id] = business
-
-            # 4. Creating of the products (Items) for every shop
-            unique_items = sorted(df['item'].unique())[:20]
-            product_cache = {} # Key: (store_id, item_id) -> Product object
-
-            for store_id in unique_stores:
-                bus_obj = business_cache[store_id]
-                for item_id in unique_items:
-                    product, _ = Product.objects.get_or_create(
-                        business=bus_obj,
+                for item_id in items:
+                    product = Product.objects.create(
+                        business=business,
                         name=f"Item ID-{item_id}",
-                        defaults={
-                            "category": "Basic stock",
-                            "price": 19.99,
-                            "current_stock": 500
-                        }
+                        category="Basic stock",
+                        price=PRICE,
+                        current_stock=STARTING_STOCK,
                     )
-                    product_cache[(store_id, item_id)] = product
+                    product_ids[(store_id, item_id)] = (business.id, product.id)
 
-            # 5. filtering the dataset
-            filtered_df = df[df['store'].isin(unique_stores) & df['item'].isin(unique_items)]
-
-            self.stdout.write(f"Packeting of {len(filtered_df)} real time chronologies")
-            orders_to_create = []
-            order_lines_to_create = []
-
-            for index, row in filtered_df.iterrows():
-                store_id = int(row['store'])
-                item_id = int(row['item'])
-                row_date = (row['date']).to_pydatetime()
-
-                business_obj = business_cache.get(store_id)
-                product_obj = product_cache.get((store_id, item_id))
-                if business_obj and product:
-                    order = Order(
-                        business=business_obj,
-                        created_at=row_date,
-                        payment_method=Order.PaymentMethods.CARD
+            DailySales.objects.bulk_create(
+                [
+                    DailySales(
+                        business_id=product_ids[(row.store, row.item)][0],
+                        product_id=product_ids[(row.store, row.item)][1],
+                        date=row.date.date(),
+                        units=int(row.sales),
+                        revenue=PRICE * int(row.sales),
                     )
-                    orders_to_create.append(order)
-                    order._temp_product = product_obj
-                    order._temp_quantity = int(row['sales'])
+                    for row in rows.itertuples(index=False)
+                ],
+                batch_size=5_000,
+            )
 
-            self.stdout.write("Saving the Order items")
-            saved_orders = Order.objects.bulk_create(orders_to_create, batch_size=5000)
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Seeded {len(stores)} demo stores, {len(product_ids)} products, {len(rows)} days of sales."
+            )
+        )
+        if password:
+            self.stdout.write(f"Created superuser '{admin.username}' with password: {password}")
 
-            self.stdout.write("Doing the same thing for OrderLines")
-            for order in saved_orders:
-                order_lines_to_create.append(
-                    OrderLine(
-                        order=order,
-                        product=order._temp_product,
-                        quantity_sold=order._temp_quantity,
-                        unit_price_at_sale=order._temp_product.price
-                    )
-                )
-            self.stdout.write("Saving the OrderLine items")
-            OrderLine.objects.bulk_create(order_lines_to_create, batch_size=5000)
-
-        self.stdout.write(self.style.SUCCESS("Database loaded with data!"))
+    def _get_or_create_admin(self):
+        admin = User.objects.filter(is_superuser=True).order_by("id").first()
+        if admin:
+            return admin, None
+        env_password = os.environ.get(ADMIN_PASSWORD_ENV)
+        password = env_password or secrets.token_urlsafe(12)
+        admin = User.objects.create_superuser(
+            username="admin",
+            email="admin@dashboard.com",
+            password=password,
+            first_name="Admin",
+            last_name="User",
+        )
+        return admin, None if env_password else password

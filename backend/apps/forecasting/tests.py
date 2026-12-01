@@ -1,8 +1,11 @@
 import datetime
+import io
 from unittest import mock
 
 import numpy as np
 import pandas as pd
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase
 
 from apps.businesses.models import Business
@@ -279,6 +282,67 @@ class RunForBusinessTests(TestCase):
         self.assertEqual(rerun.id, first.id)
         self.assertEqual(rerun.predicted_quantity, first.predicted_quantity)
         self.assertGreater(rerun.generated_at, first.generated_at)
+
+
+class RunForecastCommandTests(TestCase):
+    start = datetime.date(2017, 1, 2)
+
+    def shop_with_sales(self, name, weeks=12):
+        shop = Business.objects.create(name=name)
+        product = Product.objects.create(name="Item", category="Imported", price=2, current_stock=0, business=shop)
+        DailySales.objects.bulk_create([
+            DailySales(business=shop, product=product, date=self.start + datetime.timedelta(days=day), units=3, revenue=6)
+            for day in range(weeks * 7)
+        ])
+        return shop
+
+    def run_command(self, *args):
+        out = io.StringIO()
+        with self.assertLogs("apps.forecasting.run_forecast", "INFO") as logs:
+            call_command("run_forecast", *args, stdout=out)
+        return out.getvalue(), "\n".join(logs.output)
+
+    def test_forecasts_every_business_with_sales_and_logs_instead_of_printing(self):
+        first = self.shop_with_sales("First")
+        second = self.shop_with_sales("Second")
+        Business.objects.create(name="No sales")
+
+        out, logs = self.run_command()
+
+        self.assertEqual(out, "")
+        self.assertEqual(
+            set(ForecastResult.objects.values_list("product__business_id", flat=True)), {first.id, second.id}
+        )
+        self.assertIn("Forecast finished for 2 businesses", logs)
+
+    def test_business_option_forecasts_only_that_business(self):
+        first = self.shop_with_sales("First")
+        self.shop_with_sales("Second")
+
+        self.run_command("--business", str(first.id))
+
+        self.assertEqual(set(ForecastResult.objects.values_list("product__business_id", flat=True)), {first.id})
+
+    def test_unknown_business_is_an_error(self):
+        with self.assertRaisesMessage(CommandError, "Business 999 does not exist"):
+            call_command("run_forecast", "--business", "999")
+
+    def test_one_failing_business_does_not_stop_the_others_but_the_command_fails(self):
+        broken = self.shop_with_sales("Broken")
+        healthy = self.shop_with_sales("Healthy")
+        real_run = ForecastingService.run_for_business
+
+        def run(business):
+            if business.id == broken.id:
+                raise RuntimeError("boom")
+            return real_run(business)
+
+        with mock.patch.object(ForecastingService, "run_for_business", side_effect=run):
+            with self.assertLogs("apps.forecasting.run_forecast", "ERROR"):
+                with self.assertRaisesMessage(CommandError, f"Forecast failed for 1 of 2 businesses: [{broken.id}]"):
+                    call_command("run_forecast")
+
+        self.assertEqual(set(ForecastResult.objects.values_list("product__business_id", flat=True)), {healthy.id})
 
 
 class LatestForecastApiTests(TestCase):

@@ -1,11 +1,16 @@
 import csv
+import io
+import os
 import shutil
 import tempfile
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -251,6 +256,94 @@ class SalesImportEndpointTests(TempDirMixin, TestCase):
         response = APIClient().post(self.url, {}, format="multipart")
 
         self.assertEqual(response.status_code, 401)
+
+
+class SeedSuperstoreTests(TempDirMixin, TestCase):
+    stores = 4
+    items = 2
+    days = 5
+
+    def setUp(self):
+        self.csv = self.make_temp_dir() / "train.csv"
+        with self.csv.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["date", "store", "item", "sales"])
+            for store in range(1, self.stores + 1):
+                for item in range(1, self.items + 1):
+                    for day in range(self.days):
+                        writer.writerow([date(2017, 1, 1) + timedelta(days=day), store, item, store + item + day])
+
+    def seed(self):
+        out = io.StringIO()
+        with override_settings(DEBUG=True), mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SEED_ADMIN_PASSWORD", None)
+            call_command("seed_superstore", str(self.csv), stdout=out)
+        return out.getvalue()
+
+    def test_refuses_to_run_without_debug(self):
+        with override_settings(DEBUG=False):
+            with self.assertRaisesMessage(CommandError, "DEBUG=True"):
+                call_command("seed_superstore", str(self.csv), stdout=io.StringIO())
+
+        self.assertFalse(Business.objects.exists())
+
+    def test_loads_daily_sales_for_the_first_three_stores(self):
+        self.seed()
+
+        self.assertEqual(
+            sorted(Business.objects.values_list("name", flat=True)),
+            ["Demo store 1", "Demo store 2", "Demo store 3"],
+        )
+        self.assertEqual(Product.objects.count(), 3 * self.items)
+        self.assertEqual(DailySales.objects.count(), 3 * self.items * self.days)
+        sale = DailySales.objects.get(business__name="Demo store 2", product__name="Item ID-1", date=date(2017, 1, 3))
+        self.assertEqual(sale.units, 2 + 1 + 2)
+        self.assertEqual(sale.revenue, Decimal("19.99") * 5)
+
+    def test_businesses_created_after_seeding_get_a_free_id(self):
+        self.seed()
+
+        later = Business.objects.create(name="Created later")
+
+        self.assertNotIn(later.id, Business.objects.exclude(id=later.id).values_list("id", flat=True))
+
+    def test_rerun_replaces_the_demo_stores_and_keeps_other_businesses(self):
+        real_shop = Business.objects.create(name="Real shop")
+
+        self.seed()
+        self.seed()
+
+        self.assertTrue(Business.objects.filter(id=real_shop.id).exists())
+        self.assertEqual(Business.objects.count(), 4)
+        self.assertEqual(DailySales.objects.count(), 3 * self.items * self.days)
+
+    def test_new_admin_gets_a_random_password_that_is_printed_once(self):
+        out = self.seed()
+
+        admin = User.objects.get(username="admin")
+        password = out.split("password: ")[1].strip()
+        self.assertTrue(admin.check_password(password))
+        self.assertFalse(admin.check_password("adminpassword123"))
+        self.assertTrue(BusinessUser.objects.filter(user=admin, business=admin.active_business).exists())
+
+    def test_admin_password_can_come_from_the_environment_and_is_not_printed(self):
+        out = io.StringIO()
+        with override_settings(DEBUG=True), mock.patch.dict(os.environ, {"SEED_ADMIN_PASSWORD": "from-env-123"}):
+            call_command("seed_superstore", str(self.csv), stdout=out)
+
+        self.assertTrue(User.objects.get(username="admin").check_password("from-env-123"))
+        self.assertNotIn("from-env-123", out.getvalue())
+
+    def test_existing_superuser_is_reused(self):
+        existing = User.objects.create_superuser(
+            username="boss", email="boss@example.com", password="pass12345!", first_name="B", last_name="O"
+        )
+
+        out = self.seed()
+
+        self.assertEqual(User.objects.filter(is_superuser=True).count(), 1)
+        self.assertNotIn("password", out)
+        self.assertEqual(BusinessUser.objects.filter(user=existing).count(), 3)
 
 
 def make_user(username, business):

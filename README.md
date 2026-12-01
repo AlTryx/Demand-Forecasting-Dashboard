@@ -93,17 +93,29 @@ variable is needed locally.
 ### 2. Seed demo data (optional)
 
 The repo ships the Kaggle *Store Item Demand* dataset (913k rows, 2013–2017).
-The seeder keeps the first 3 stores and 20 items, producing ~110,000 orders.
+The seeder loads the first 3 stores and 20 items as daily sales into three
+businesses called "Demo store 1" to "Demo store 3" (~110,000 rows).
 
-> ⚠️ **Destructive.** It deletes all existing `Order`, `Product` and `Business`
-> rows first. Only run it on a throwaway database. It also has known bugs — see
-> [Known issues](#known-issues).
+It only runs with `DEBUG=True`. Re-running replaces the three demo stores and
+leaves every other business alone. If there is no superuser yet, it creates
+`admin` with the password from `SEED_ADMIN_PASSWORD`, or with a random password
+that it prints once.
 
 ```bash
 python manage.py seed_superstore dataset/train.csv
 ```
 
-### 3. Frontend
+### 3. Run the forecast
+
+```bash
+python manage.py run_forecast                  # every business with sales
+python manage.py run_forecast --business 13    # one business
+```
+
+It logs each business's backtest and exits with status 1 if any business
+fails, so it can be run from a scheduler.
+
+### 4. Frontend
 
 ```bash
 cd Demand-Forecasting-Dashboard/frontend
@@ -279,15 +291,12 @@ python manage.py evaluate_forecast          # on the sales in the database
 
 1. **Nothing creates `Inventory` rows**, so the inventory endpoints and
    stock-out figures stay empty.
-2. **Forecasts only run on demand.** There is no scheduled weekly run and no
-   `manage.py run_forecast` command.
-3. **Seeder bugs.** Inserts businesses with explicit primary keys without
-   advancing the Postgres sequence, guards on the wrong variable (`product`
-   instead of `product_obj`), and has a hardcoded admin password.
-4. **`EvaluationMetric.absolute_error`** is `max_digits=5, decimal_places=2`,
+2. **No scheduled forecast run.** `manage.py run_forecast` has to be started
+   by hand or from a scheduler.
+3. **`EvaluationMetric.absolute_error`** is `max_digits=5, decimal_places=2`,
    which overflows above 999.99.
-5. **Roles are not enforced.** An employee can do everything an owner can.
-6. **Bare `python manage.py test` fails to import some test modules**, because
+4. **Roles are not enforced.** An employee can do everything an owner can.
+5. **Bare `python manage.py test` fails to import some test modules**, because
    `backend/` and its parent folder both contain an `__init__.py`. Run tests
    with app labels:
    `python manage.py test core apps.users apps.businesses apps.products apps.sales apps.forecasting apps.inventory apps.analytics`
