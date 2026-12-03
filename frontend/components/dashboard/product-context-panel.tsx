@@ -1,8 +1,8 @@
 import type { ComponentType } from "react"
-import { CalendarRange, Euro, Gauge } from "lucide-react"
+import { CalendarRange, DollarSign, Euro, Gauge } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { ProductRef, SalesSummary } from "@/lib/types/analytics"
-import { formatDate, formatNumber, formatPriceEUR } from "@/lib/format"
+import { formatDate, formatNumber, formatPrice, type DisplayCurrency } from "@/lib/format"
 
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000
 
@@ -35,9 +35,10 @@ function weeksBetween(from: string, to: string) {
 type ProductContextPanelProps = {
   summary: SalesSummary | null
   product: ProductRef | null
+  currency: DisplayCurrency
 }
 
-export default function ProductContextPanel({ summary, product }: ProductContextPanelProps) {
+export default function ProductContextPanel({ summary, product, currency }: ProductContextPanelProps) {
   if (!summary?.date_from || !summary.date_to) return null
 
   const weeks = weeksBetween(summary.date_from, summary.date_to)
@@ -59,9 +60,9 @@ export default function ProductContextPanel({ summary, product }: ProductContext
             unit="units"
           />
           <MetricCell
-            icon={Euro}
+            icon={currency === "USD" ? DollarSign : Euro}
             label="Avg unit price"
-            value={summary.avg_unit_price === null ? "—" : formatPriceEUR(summary.avg_unit_price)}
+            value={summary.avg_unit_price === null ? "—" : formatPrice(summary.avg_unit_price, currency)}
           />
           <MetricCell
             icon={CalendarRange}

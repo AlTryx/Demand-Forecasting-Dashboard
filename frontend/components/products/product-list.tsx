@@ -4,8 +4,9 @@ import { useState, type ReactNode } from "react"
 import { PackageOpen, SearchX } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { formatPriceEUR } from "@/lib/format"
+import { formatPrice } from "@/lib/format"
 import type { Product } from "@/lib/types/product"
+import type { DisplayCurrency } from "@/lib/format"
 
 const LOW_STOCK = 10
 
@@ -18,6 +19,7 @@ type ProductListProps = {
   onEdit: (product: Product) => void
   onAdjust: (product: Product) => void
   onDelete: (product: Product) => Promise<void>
+  currency: DisplayCurrency
 }
 
 export function ProductList({
@@ -29,6 +31,7 @@ export function ProductList({
   onEdit,
   onAdjust,
   onDelete,
+  currency
 }: ProductListProps) {
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
 
@@ -82,7 +85,9 @@ export function ProductList({
                   )}
                 </td>
                 <td className="px-4 py-3">{product.category}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{formatPriceEUR(Number(product.price))}</td>
+                <td className="px-4 py-3 text-right tabular-nums">
+                  {formatPrice(Number(product.price), currency)}
+                </td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex items-center justify-end gap-2">
                     <StockBadge stock={product.current_stock} />

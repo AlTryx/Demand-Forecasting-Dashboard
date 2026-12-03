@@ -1,14 +1,27 @@
-export function formatCurrencyEUR(value: number): string {
-  return new Intl.NumberFormat("de-DE", {
+export type DisplayCurrency = "EUR" | "USD"
+
+export function formatCurrency(value: number, currency: DisplayCurrency = "EUR"): string {
+  return new Intl.NumberFormat(currency === "USD" ? "en-US" : "de-DE", {
     style: "currency",
-    currency: "EUR",
+    currency,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(value)
 }
 
+export function formatPrice(value: number, currency: DisplayCurrency = "EUR"): string {
+  return new Intl.NumberFormat(currency === "USD" ? "en-US" : "de-DE", {
+    style: "currency",
+    currency,
+  }).format(value)
+}
+
+export function formatCurrencyEUR(value: number): string {
+  return formatCurrency(value, "EUR")
+}
+
 export function formatPriceEUR(value: number): string {
-  return new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(value)
+  return formatPrice(value, "EUR")
 }
 
 export function formatNumber(value: number): string {

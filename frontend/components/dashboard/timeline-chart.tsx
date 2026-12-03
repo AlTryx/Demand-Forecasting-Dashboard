@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts"
 import type { SalesTimeline } from "@/lib/types/analytics"
-import { formatCompact, formatCurrencyEUR, formatNumber, formatWeekLabel } from "@/lib/format"
+import { formatCompact, formatCurrency, formatNumber, formatWeekLabel, type DisplayCurrency } from "@/lib/format"
 
 type TimelinePoint = {
   label: string
@@ -26,6 +26,7 @@ type TimelinePoint = {
 type TimelineChartProps = {
   timeline: SalesTimeline | null
   avgUnitPrice: number | null
+  currency: DisplayCurrency
 }
 
 function toPoints(timeline: SalesTimeline, avgUnitPrice: number | null): TimelinePoint[] {
@@ -105,10 +106,12 @@ function ChartTooltip({
   active,
   payload,
   label,
+  currency,
 }: {
   active?: boolean
   payload?: Array<{ payload: TimelinePoint }>
   label?: string
+  currency: DisplayCurrency
 }) {
   if (!active || !payload?.length) return null
   const point = payload[0].payload
@@ -134,7 +137,7 @@ function ChartTooltip({
         {point.revenue !== null && (
           <p className="font-mono text-xs tabular-nums text-accent font-medium">
             {point.isForecast ? "≈ " : ""}
-            {formatCurrencyEUR(point.revenue)}
+            {formatCurrency(point.revenue, currency)}
             {point.isForecast ? " (est.)" : ""}
           </p>
         )}
@@ -148,7 +151,7 @@ function ChartTooltip({
   )
 }
 
-export function TimelineChart({ timeline, avgUnitPrice }: TimelineChartProps) {
+export function TimelineChart({ timeline, avgUnitPrice, currency }: TimelineChartProps) {
   const data = timeline ? toPoints(timeline, avgUnitPrice) : []
   const weeks = timeline?.weeks.length ?? 0
   const ticks = pickTicks(data)
@@ -223,7 +226,7 @@ export function TimelineChart({ timeline, avgUnitPrice }: TimelineChartProps) {
                 tickFormatter={(v: number) => formatCompact(v)}
               />
               <Tooltip
-                content={<ChartTooltip />}
+                content={<ChartTooltip currency={currency} />}
                 cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
                 isAnimationActive={false}
                 animationDuration={0}

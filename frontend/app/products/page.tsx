@@ -13,6 +13,7 @@ import { describeError } from "@/lib/api/errors"
 import { formatNumber } from "@/lib/format"
 import { useProductMutations } from "@/lib/hooks/use-product-mutations"
 import { useProducts } from "@/lib/hooks/use-products"
+import { useAuth } from "@/lib/auth/auth-context"
 import type { Product, ProductInput, StockAdjustment } from "@/lib/types/product"
 
 const PAGE_SIZE = 20
@@ -22,6 +23,7 @@ type FormState = { mode: "create" } | { mode: "edit"; product: Product } | null
 type Notice = { kind: "success" | "error"; text: string } | null
 
 export default function ProductsPage() {
+  const { profile } = useAuth()
   const [searchInput, setSearchInput] = useState("")
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(1)
@@ -213,6 +215,7 @@ export default function ProductsPage() {
                 </p>
               )}
               <ProductList
+                currency={profile?.currency ?? "EUR"}
                 products={data?.results ?? []}
                 loading={loading && !data}
                 query={query}

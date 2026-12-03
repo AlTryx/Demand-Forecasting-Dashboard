@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { Product, ProductInput } from "@/lib/types/product"
+import { useAuth } from "@/lib/auth/auth-context"
 
 type FormState = {
   name: string
@@ -39,6 +40,8 @@ export function ProductForm({
   onSubmit,
   onCancel,
 }: ProductFormProps) {
+  const { profile } = useAuth()
+  const currency = profile?.currency ?? "EUR"
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
 
   useEffect(() => {
@@ -111,7 +114,7 @@ export function ProductForm({
           />
         </Field>
 
-        <Field id="product-price" label="Price (€) *">
+        <Field id="product-price" label={`Price (${currency === "USD" ? "$" : "€"}) *`}>
           <Input
             id="product-price"
             type="number"

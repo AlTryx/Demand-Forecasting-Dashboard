@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react"
 import { Download, Eye } from "lucide-react"
 import type { ForecastResult } from "@/lib/types/analytics"
-import { formatCurrencyEUR, formatNumber } from "@/lib/format"
+import { formatCurrency, formatNumber, type DisplayCurrency } from "@/lib/format"
 
 const MAX_ROWS = 50
 
 type ForecastTableProps = {
   forecasts: ForecastResult[] | null
+  currency: DisplayCurrency
 }
 
 type Row = {
@@ -29,7 +30,7 @@ const COLUMNS: { key: ColumnKey; label: string; align?: "right" }[] = [
   { key: "productName", label: "Product" },
   { key: "predicted", label: "Volume (units)", align: "right" },
   { key: "range", label: "Range", align: "right" },
-  { key: "estimatedValue", label: "Est. Value (EUR)", align: "right" },
+  { key: "estimatedValue", label: "Est. Value", align: "right" },
   { key: "confidence", label: "Confidence", align: "right" },
 ]
 
@@ -56,7 +57,7 @@ function csvCell(value: string | number | null) {
   return `"${String(value ?? "").replace(/"/g, '""')}"`
 }
 
-export function ForecastTable({ forecasts }: ForecastTableProps) {
+export function ForecastTable({ forecasts, currency }: ForecastTableProps) {
   const rows = useMemo(() => toRows(forecasts ?? []), [forecasts])
   const [visible, setVisible] = useState<Record<ColumnKey, boolean>>({
     targetDate: true,
@@ -123,7 +124,7 @@ export function ForecastTable({ forecasts }: ForecastTableProps) {
       case "estimatedValue":
         return (
           <span className="font-mono text-sm font-medium tabular-nums text-accent">
-            {row.estimatedValue === null ? "—" : formatCurrencyEUR(row.estimatedValue)}
+            {row.estimatedValue === null ? "—" : formatCurrency(row.estimatedValue, currency)}
           </span>
         )
       case "confidence":

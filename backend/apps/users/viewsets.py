@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import action
 from .serializers.user_serializer import UserSerializer
 from .serializers.registration_serializer import RegistrationSerializer
-from .services import UserService
+
 
 class UserViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
@@ -28,10 +28,12 @@ class UserViewSet(viewsets.ViewSet):
         user = request.user
 
         if request.method == 'PATCH':
-            serializer = UserSerializer(user, data=request.data, partial=True)
+            payload = request.data.copy()
+            payload['horizon_days'] = 7
+            serializer = UserSerializer(user, data=payload, partial=True)
             if not serializer.is_valid():
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-            serializer.save()
+            serializer.save(horizon_days=7)
 
         else:
             serializer = UserSerializer(user)
