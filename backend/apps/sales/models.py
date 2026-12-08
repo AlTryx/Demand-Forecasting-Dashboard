@@ -78,6 +78,13 @@ class ImportJob(models.Model):
     rows_skipped = models.PositiveIntegerField(default=0)
     products_created = models.PositiveIntegerField(default=0)
     row_errors = models.JSONField(default=list, blank=True)
+    source_currency = models.CharField(
+        max_length=5,
+        choices=[("EUR", "EUR"), ("USD", "USD"), ("MIXED", "Mixed")],
+        default="EUR",
+    )
+    exchange_rate = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    exchange_rate_date = models.DateField(null=True, blank=True)
     error = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)

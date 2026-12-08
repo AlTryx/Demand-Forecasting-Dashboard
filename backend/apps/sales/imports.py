@@ -1,7 +1,7 @@
 import logging
 import os
 import threading
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pandas as pd
@@ -10,6 +10,8 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.products.models import Product
+from core.exchange import get_eur_usd_rate
+
 from .models import DailySales, ImportJob
 
 logger = logging.getLogger(__name__)
@@ -40,6 +42,8 @@ class SalesImportService:
         self.business = job.business
         self.product_ids: dict[str, int] = {}
         self.touched_products: set[int] = set()
+        self.usd_rate: Decimal | None = None
+        self.default_currency = job.source_currency
 
     def run(self):
         job = self.job
@@ -81,14 +85,18 @@ class SalesImportService:
             header = self._read_csv(nrows=0).columns
         except (UnicodeDecodeError, pd.errors.ParserError, pd.errors.EmptyDataError):
             raise ImportFailed("The file is not a readable UTF-8 CSV.")
-        missing = set(REQUIRED_COLUMNS) - {str(c).strip().lower() for c in header}
+        normalized = {str(c).strip().lower() for c in header}
+        missing = set(REQUIRED_COLUMNS) - normalized
         if missing:
             raise ImportFailed(f"Missing required columns: {', '.join(sorted(missing))}")
+        if "currency" in normalized:
+            self.job.source_currency = "MIXED"
+            self.job.save(update_fields=["source_currency"])
 
     def _read_chunks(self):
         reader = self._read_csv(
             chunksize=CHUNK_ROWS,
-            usecols=lambda c: str(c).strip().lower() in REQUIRED_COLUMNS,
+            usecols=lambda c: str(c).strip().lower() in {*REQUIRED_COLUMNS, "currency"},
         )
         try:
             yield from reader
@@ -98,22 +106,25 @@ class SalesImportService:
             raise ImportFailed(f"The CSV is malformed: {exc}")
 
     def _import_chunk(self, chunk: pd.DataFrame, first_line: int):
-        valid, invalid = clean_chunk(chunk, first_line)
+        valid, invalid = clean_chunk(chunk, first_line, self.default_currency)
         valid = valid.drop_duplicates(subset=["product", "date"], keep="last")
         names = valid["product"].unique().tolist()
 
+        if not valid.empty and "USD" in set(valid["currency"]):
+            self._load_usd_rate()
+
+        objects = []
         with transaction.atomic():
             ids = self._resolve_products(names)
-            objects = [
-                DailySales(
+            for row in valid.itertuples(index=False):
+                revenue = self._revenue_in_eur(row.revenue, row.currency)
+                objects.append(DailySales(
                     business=self.business,
                     product_id=ids[row.product],
                     date=row.date.date(),
                     units=int(row.units),
-                    revenue=Decimal(f"{row.revenue:.2f}"),
-                )
-                for row in valid.itertuples(index=False)
-            ]
+                    revenue=revenue,
+                ))
             DailySales.objects.bulk_create(
                 objects,
                 batch_size=5_000,
@@ -132,7 +143,32 @@ class SalesImportService:
             job.row_errors = job.row_errors + [
                 f"Line {row.line}: {row.reason}" for row in invalid.head(room).itertuples(index=False)
             ]
-        job.save(update_fields=["rows_processed", "rows_written", "rows_skipped", "row_errors", "products_created"])
+        job.save(update_fields=[
+            "rows_processed", "rows_written", "rows_skipped", "row_errors", "products_created",
+            "source_currency", "exchange_rate", "exchange_rate_date",
+        ])
+
+    def _load_usd_rate(self):
+        if self.usd_rate is not None:
+            return
+        try:
+            rate = get_eur_usd_rate()
+        except Exception as exc:
+            raise ImportFailed("The exchange rate is not available right now; USD rows could not be imported.") from exc
+        self.usd_rate = Decimal(str(rate["rate"])).quantize(Decimal("0.000001"))
+        self.job.exchange_rate = self.usd_rate
+        try:
+            self.job.exchange_rate_date = date.fromisoformat(str(rate["date"]))
+        except (TypeError, ValueError):
+            self.job.exchange_rate_date = None
+
+    def _revenue_in_eur(self, revenue, currency: str) -> Decimal:
+        amount = Decimal(str(revenue)).quantize(Decimal("0.01"))
+        if currency == "EUR":
+            return amount
+        if self.usd_rate is None:
+            raise ImportFailed("The exchange rate is not available for USD revenue.")
+        return (amount / self.usd_rate).quantize(Decimal("0.01"))
 
     def _resolve_products(self, names) -> dict[str, int]:
         new_names = [name for name in names if name not in self.product_ids]
@@ -179,21 +215,30 @@ class SalesImportService:
         Product.objects.bulk_update(updates, ["price"], batch_size=1_000)
 
 
-def clean_chunk(chunk: pd.DataFrame, first_line: int):
+def clean_chunk(chunk: pd.DataFrame, first_line: int, default_currency: str = "EUR"):
     chunk = chunk.rename(columns=lambda c: str(c).strip().lower())
     products = chunk["product"].str.strip()
+
+    if "currency" in chunk.columns:
+        currencies = chunk["currency"].fillna("").astype(str).str.strip().str.upper()
+        currencies = currencies.mask(currencies == "", default_currency)
+    else:
+        currencies = pd.Series(default_currency, index=chunk.index)
+
     df = pd.DataFrame({
         "line": range(first_line, first_line + len(chunk)),
         "date": pd.to_datetime(chunk["date"].str.strip(), format="%Y-%m-%d", errors="coerce"),
         "product": products,
         "units": pd.to_numeric(chunk["units"].str.strip(), errors="coerce"),
-        "revenue": pd.to_numeric(chunk["revenue"].str.strip(), errors="coerce"),
+        "revenue": parse_revenue_values(chunk["revenue"]),
+        "currency": currencies,
     }, index=chunk.index)
 
     reason = pd.Series("", index=df.index)
     reason[df["revenue"].isna() | (df["revenue"] < 0)] = "revenue must be a number >= 0 (use a dot for decimals)"
     bad_units = df["units"].isna() | (df["units"] < 0) | (df["units"] % 1 != 0) | (df["units"] > MAX_UNITS)
     reason[bad_units] = "units must be a whole number >= 0"
+    reason[~df["currency"].isin(["EUR", "USD"])] = "currency must be EUR or USD"
     reason[products.str.len() > MAX_NAME_LENGTH] = f"product name is longer than {MAX_NAME_LENGTH} characters"
     reason[products == ""] = "product is empty"
     reason[df["date"].isna()] = "date must look like YYYY-MM-DD"
@@ -225,3 +270,21 @@ def start_import_in_background(job_id: int):
             connection.close()
 
     threading.Thread(target=target, name=f"sales-import-{job_id}", daemon=True).start()
+
+
+def parse_revenue_values(series: pd.Series) -> pd.Series:
+    def parse(value: str):
+        text = str(value).strip().upper()
+        for token in ("EUR", "USD", "€", "$", " "):
+            text = text.replace(token, "")
+        if "," in text:
+            if "." not in text:
+                text = text.replace(".", "").replace(",", ".")
+            else:
+                text = text.replace(",", "")
+        try:
+            return float(text)
+        except (TypeError, ValueError):
+            return float("nan")
+
+    return series.apply(parse)

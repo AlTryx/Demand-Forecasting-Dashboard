@@ -8,7 +8,7 @@ type UploadOptions = {
   signal?: AbortSignal
 }
 
-export function uploadSalesCsv(file: File, token: string, { onProgress, signal }: UploadOptions = {}) {
+export function uploadSalesCsv(file: File, token: string, currency: "EUR" | "USD", { onProgress, signal }: UploadOptions = {}) {
   return new Promise<ImportJob>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open("POST", `${API_BASE_URL}/api/sales/imports/`)
@@ -36,6 +36,7 @@ export function uploadSalesCsv(file: File, token: string, { onProgress, signal }
 
     const form = new FormData()
     form.append("file", file)
+    form.append("currency", currency)
     xhr.send(form)
   })
 }

@@ -72,6 +72,9 @@ export type ImportJob = {
   rows_skipped: number
   products_created: number
   row_errors: string[]
+  source_currency: "EUR" | "USD" | "MIXED"
+  exchange_rate: number | null
+  exchange_rate_date: string | null
   error: string | null
   created_at: string
   finished_at: string | null

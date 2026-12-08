@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   AlertCircle,
   AlertTriangle,
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useCsvImport, type CsvImportState } from "@/lib/hooks/use-csv-import"
 import { REQUIRED_COLUMNS } from "@/lib/csv-validation"
+import { useAuth } from "@/lib/auth/auth-context"
 import { MAX_UPLOAD_BYTES } from "@/lib/api/sales-import-service"
 import { formatBytes, formatNumber } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -30,6 +31,8 @@ export function CsvUploadCard({ onImported, hasExistingData }: CsvUploadCardProp
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const { state, selectFile, startUpload, cancelUpload, reset } = useCsvImport(onImported)
+  const { profile } = useAuth()
+  const [currency, setCurrency] = useState<"EUR" | "USD">("EUR")
 
   const busy = state.kind === "checking" || state.kind === "uploading" || state.kind === "processing"
 
@@ -37,6 +40,12 @@ export function CsvUploadCard({ onImported, hasExistingData }: CsvUploadCardProp
     if (file && !busy) selectFile(file)
     if (inputRef.current) inputRef.current.value = ""
   }
+
+  useEffect(() => {
+    if (profile?.currency === "USD" || profile?.currency === "EUR") {
+      setCurrency(profile.currency)
+    }
+  }, [profile?.currency])
 
   return (
     <Card className="border border-border bg-card/70 shadow-sm">
@@ -117,6 +126,21 @@ export function CsvUploadCard({ onImported, hasExistingData }: CsvUploadCardProp
                 {warning}
               </StatusLine>
             ))}
+            <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2">
+              <div>
+                <p className="text-sm font-medium text-foreground">Revenue currency</p>
+                <p className="text-xs text-muted-foreground">Used when the CSV has no currency column.</p>
+              </div>
+              <select
+                value={currency}
+                onChange={(event) => setCurrency(event.target.value as "EUR" | "USD")}
+                className="rounded-md border border-border bg-secondary px-3 py-2 text-sm text-foreground"
+                aria-label="Revenue currency"
+              >
+                <option value="EUR">EUR (€)</option>
+                <option value="USD">USD ($)</option>
+              </select>
+            </div>
             <PreviewTable headers={state.headers} rows={state.preview.slice(0, PREVIEW_VISIBLE_ROWS)} />
             {hasExistingData && (
               <p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700">
@@ -127,7 +151,7 @@ export function CsvUploadCard({ onImported, hasExistingData }: CsvUploadCardProp
               <Button type="button" variant="outline" size="sm" onClick={reset}>
                 Cancel
               </Button>
-              <Button type="button" size="sm" onClick={startUpload}>
+              <Button type="button" size="sm" onClick={() => startUpload(currency)}>
                 <Upload className="size-4" />
                 Import {formatBytes(state.file.size)}
               </Button>

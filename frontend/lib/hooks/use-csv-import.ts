@@ -107,7 +107,7 @@ export function useCsvImport(onImported: () => void) {
     [],
   )
 
-  const startUpload = useCallback(async () => {
+  const startUpload = useCallback(async (currency: "EUR" | "USD") => {
     if (state.kind !== "ready") return
     const { file } = state
     const token = getAccessToken()
@@ -121,7 +121,7 @@ export function useCsvImport(onImported: () => void) {
     setState({ kind: "uploading", file, progress: 0 })
 
     try {
-      const job = await uploadSalesCsv(file, token, {
+      const job = await uploadSalesCsv(file, token, currency, {
         signal: controller.signal,
         onProgress: (progress) => setState({ kind: "uploading", file, progress }),
       })

@@ -53,6 +53,10 @@ class SalesImportViewSet(BusinessScopedMixin, mixins.RetrieveModelMixin, viewset
             limit_mb = settings.SALES_IMPORT_MAX_BYTES // (1024 * 1024)
             raise ValidationError({"file": [f"The file is larger than {limit_mb} MB."]})
 
+        source_currency = str(request.data.get("currency") or getattr(request.user, "currency", "EUR")).upper()
+        if source_currency not in {"EUR", "USD"}:
+            raise ValidationError({"currency": ["Currency must be EUR or USD."]})
+
         expire_stale_jobs(business)
         if ImportJob.objects.filter(business=business, status__in=ACTIVE_STATUSES).exists():
             return Response(
@@ -72,6 +76,7 @@ class SalesImportViewSet(BusinessScopedMixin, mixins.RetrieveModelMixin, viewset
             created_by=request.user,
             file_name=Path(upload.name).name[:255],
             file_path=str(path),
+            source_currency=source_currency,
         )
         transaction.on_commit(lambda: start_import_in_background(job.id))
         return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
