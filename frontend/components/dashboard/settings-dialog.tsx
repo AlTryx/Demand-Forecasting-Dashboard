@@ -5,6 +5,7 @@ import { Settings as SettingsIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Modal } from "./modal"
 import type { UpdateProfilePayload, UserProfile } from "@/lib/auth/auth-service"
+import { useMoney } from "@/lib/hooks/use-money"
 
 export type DashboardSettings = {
   currency: "EUR" | "USD"
@@ -122,6 +123,12 @@ export function SettingsDialog({
   })
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const { rate, rateDate, unavailable } = useMoney()
+  const rateNote = unavailable
+    ? "Exchange rate unavailable, so amounts are shown in EUR."
+    : rateDate
+      ? `1 € = ${rate} $ · European Central Bank, ${rateDate}`
+      : null
 
   // Reset the working copies whenever the dialog is (re)opened.
   useEffect(() => {
@@ -250,6 +257,7 @@ export function SettingsDialog({
             { value: "USD", label: "USD ($)" },
           ]}
         />
+        {rateNote && <p className="-mt-3 text-xs text-muted-foreground">{rateNote}</p>}
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-foreground">Forecast horizon</span>
           <div className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">

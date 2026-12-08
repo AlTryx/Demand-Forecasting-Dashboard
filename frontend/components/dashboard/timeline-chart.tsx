@@ -11,7 +11,8 @@ import {
   YAxis,
 } from "recharts"
 import type { SalesTimeline } from "@/lib/types/analytics"
-import { formatCompact, formatCurrency, formatNumber, formatWeekLabel, type DisplayCurrency } from "@/lib/format"
+import { formatCompact, formatNumber, formatWeekLabel } from "@/lib/format"
+import { useMoney } from "@/lib/hooks/use-money"
 
 type TimelinePoint = {
   label: string
@@ -26,7 +27,6 @@ type TimelinePoint = {
 type TimelineChartProps = {
   timeline: SalesTimeline | null
   avgUnitPrice: number | null
-  currency: DisplayCurrency
 }
 
 function toPoints(timeline: SalesTimeline, avgUnitPrice: number | null): TimelinePoint[] {
@@ -106,13 +106,12 @@ function ChartTooltip({
   active,
   payload,
   label,
-  currency,
 }: {
   active?: boolean
   payload?: Array<{ payload: TimelinePoint }>
   label?: string
-  currency: DisplayCurrency
 }) {
+  const { money } = useMoney()
   if (!active || !payload?.length) return null
   const point = payload[0].payload
   const value = point.isForecast ? point.predicted : point.actual
@@ -137,7 +136,7 @@ function ChartTooltip({
         {point.revenue !== null && (
           <p className="font-mono text-xs tabular-nums text-accent font-medium">
             {point.isForecast ? "≈ " : ""}
-            {formatCurrency(point.revenue, currency)}
+            {money(point.revenue)}
             {point.isForecast ? " (est.)" : ""}
           </p>
         )}
@@ -151,7 +150,7 @@ function ChartTooltip({
   )
 }
 
-export function TimelineChart({ timeline, avgUnitPrice, currency }: TimelineChartProps) {
+export function TimelineChart({ timeline, avgUnitPrice }: TimelineChartProps) {
   const data = timeline ? toPoints(timeline, avgUnitPrice) : []
   const weeks = timeline?.weeks.length ?? 0
   const ticks = pickTicks(data)
@@ -226,7 +225,7 @@ export function TimelineChart({ timeline, avgUnitPrice, currency }: TimelineChar
                 tickFormatter={(v: number) => formatCompact(v)}
               />
               <Tooltip
-                content={<ChartTooltip currency={currency} />}
+                content={<ChartTooltip />}
                 cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
                 isAnimationActive={false}
                 animationDuration={0}

@@ -146,8 +146,8 @@ export function Dashboard() {
               </div>
             ) : (
               <>
-                <KpiCards summary={summary.data} forecast={timeline.data?.forecast ?? null} isOverview={!selected} currency={profile?.currency ?? "EUR"} />
-                <TimelineChart timeline={timeline.data} avgUnitPrice={summary.data?.avg_unit_price ?? null} currency={profile?.currency ?? "EUR"} />
+                <KpiCards summary={summary.data} forecast={timeline.data?.forecast ?? null} isOverview={!selected} />
+                <TimelineChart timeline={timeline.data} avgUnitPrice={summary.data?.avg_unit_price ?? null} />
                 {!selected && (
                   <ForecastAnalyticsGrid
                     topProducts={shareTop.data}
@@ -155,12 +155,12 @@ export function Dashboard() {
                     shareWeeks={SHARE_WEEKS}
                   />
                 )}
-                <ProductContextPanel summary={summary.data} product={selected} currency={profile?.currency ?? "EUR"} />
+                <ProductContextPanel summary={summary.data} product={selected} />
               </>
             )}
 
             {!firstLoad && <CsvUploadCard onImported={refresh} hasExistingData={hasData} />}
-            {hasData && <ForecastTable forecasts={forecasts.data} currency={profile?.currency ?? "EUR"} />}
+            {hasData && <ForecastTable forecasts={forecasts.data} />}
           </div>
         </main>
       </div>

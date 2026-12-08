@@ -1,17 +1,20 @@
+"use client"
+
 import type { ReactNode } from "react"
 import { ArrowDownRight, ArrowUpRight, DollarSign, Euro, Package, Sparkles } from "lucide-react"
 import type { ForecastPoint, SalesSummary } from "@/lib/types/analytics"
-import { formatCurrency, formatDate, formatNumber, percentChange, type DisplayCurrency } from "@/lib/format"
+import { formatDate, formatNumber, percentChange } from "@/lib/format"
+import { useMoney } from "@/lib/hooks/use-money"
 import { cn } from "@/lib/utils"
 
 type KpiCardsProps = {
   summary: SalesSummary | null
   forecast: ForecastPoint | null
   isOverview: boolean
-  currency: DisplayCurrency
 }
 
-export function KpiCards({ summary, forecast, isOverview, currency }: KpiCardsProps) {
+export function KpiCards({ summary, forecast, isOverview }: KpiCardsProps) {
+  const { currency, money } = useMoney()
   if (!summary) {
     return (
       <section aria-label="Key performance indicators" className="grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -31,7 +34,7 @@ export function KpiCards({ summary, forecast, isOverview, currency }: KpiCardsPr
       <KpiCard
         title="Total Revenue"
         icon={currency === "USD" ? <DollarSign className="size-4" aria-hidden="true" /> : <Euro className="size-4" aria-hidden="true" />}
-        value={<span className="text-2xl">{formatCurrency(summary.total_revenue, currency)}</span>}
+        value={<span className="text-2xl">{money(summary.total_revenue)}</span>}
         footer={
           summary.date_from && summary.date_to
             ? `${formatDate(summary.date_from)} – ${formatDate(summary.date_to)}${
@@ -86,7 +89,7 @@ export function KpiCards({ summary, forecast, isOverview, currency }: KpiCardsPr
         }
         footer={
           forecast
-            ? `${forecastValue !== null ? `≈ ${formatCurrency(forecastValue, currency)} · ` : ""}${Math.round(
+            ? `${forecastValue !== null ? `≈ ${money(forecastValue)} · ` : ""}${Math.round(
                 forecast.confidence * 100,
               )}% confidence`
             : "Not run yet · use Run forecast"

@@ -16,14 +16,6 @@ export function formatPrice(value: number, currency: DisplayCurrency = "EUR"): s
   }).format(value)
 }
 
-export function formatCurrencyEUR(value: number): string {
-  return formatCurrency(value, "EUR")
-}
-
-export function formatPriceEUR(value: number): string {
-  return formatPrice(value, "EUR")
-}
-
 export function formatNumber(value: number): string {
   return new Intl.NumberFormat("en-US").format(Math.round(value))
 }

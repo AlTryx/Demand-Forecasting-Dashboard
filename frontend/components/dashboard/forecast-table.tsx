@@ -3,13 +3,13 @@
 import { useMemo, useState } from "react"
 import { Download, Eye } from "lucide-react"
 import type { ForecastResult } from "@/lib/types/analytics"
-import { formatCurrency, formatNumber, type DisplayCurrency } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { useMoney } from "@/lib/hooks/use-money"
 
 const MAX_ROWS = 50
 
 type ForecastTableProps = {
   forecasts: ForecastResult[] | null
-  currency: DisplayCurrency
 }
 
 type Row = {
@@ -57,7 +57,8 @@ function csvCell(value: string | number | null) {
   return `"${String(value ?? "").replace(/"/g, '""')}"`
 }
 
-export function ForecastTable({ forecasts, currency }: ForecastTableProps) {
+export function ForecastTable({ forecasts }: ForecastTableProps) {
+  const { currency, convert, money } = useMoney()
   const rows = useMemo(() => toRows(forecasts ?? []), [forecasts])
   const [visible, setVisible] = useState<Record<ColumnKey, boolean>>({
     targetDate: true,
@@ -70,14 +71,14 @@ export function ForecastTable({ forecasts, currency }: ForecastTableProps) {
   const shown = COLUMNS.filter((column) => visible[column.key])
 
   const handleExport = () => {
-    const headers = COLUMNS.map((c) => c.label)
+    const headers = COLUMNS.map((c) => (c.key === "estimatedValue" ? `${c.label} (${currency})` : c.label))
     const lines = rows.map((row) =>
       [
         row.targetDate,
         row.productName,
         row.predicted,
         row.lower !== null && row.upper !== null ? `${row.lower}-${row.upper}` : "",
-        row.estimatedValue === null ? "" : row.estimatedValue.toFixed(2),
+        row.estimatedValue === null ? "" : convert(row.estimatedValue).toFixed(2),
         row.confidence.toFixed(4),
       ]
         .map(csvCell)
@@ -124,7 +125,7 @@ export function ForecastTable({ forecasts, currency }: ForecastTableProps) {
       case "estimatedValue":
         return (
           <span className="font-mono text-sm font-medium tabular-nums text-accent">
-            {row.estimatedValue === null ? "—" : formatCurrency(row.estimatedValue, currency)}
+            {row.estimatedValue === null ? "—" : money(row.estimatedValue)}
           </span>
         )
       case "confidence":
