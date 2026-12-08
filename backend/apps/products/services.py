@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Q
 
 from .models import Product, StockLog
@@ -29,9 +30,10 @@ class ProductService:
             reason=reason
         )
 
-    def get_product(self, product_id, business):
+    def get_product(self, product_id, business, for_update=False):
+        products = Product.objects.select_for_update() if for_update else Product.objects
         try:
-            return Product.objects.get(id=product_id, business=business)
+            return products.get(id=product_id, business=business)
         except Product.DoesNotExist:
             raise NotFound("Product does not exist.")
 
@@ -41,8 +43,9 @@ class ProductService:
     def get_all_active_products_for_system(self):
         return Product.objects.all()
 
+    @transaction.atomic
     def update_product(self, product_id, business, **kwargs):
-        product = self.get_product(product_id, business)
+        product = self.get_product(product_id, business, for_update=True)
 
         for field, value in kwargs.items():
             if hasattr(product, field):
@@ -80,13 +83,14 @@ class ProductService:
             current_stock=0
         )
 
+    @transaction.atomic
     def adjust_stock(self, product_id, business, amount, reason):
         if amount <= 0:
             raise ValidationError("Amount must be positive")
 
         self.validate_adjustment_reason(reason)
 
-        product = self.get_product(product_id, business)
+        product = self.get_product(product_id, business, for_update=True)
         new_stock = product.current_stock + amount
 
         if new_stock < 0:
@@ -98,12 +102,13 @@ class ProductService:
         self.create_stock_log(product, amount, reason)
         return product
 
+    @transaction.atomic
     def decrease_stock(self, product_id, business, amount, reason=StockLog.ChangeReasons.SALE):
         self.validate_adjustment_reason(reason)
         if amount <= 0:
             raise ValidationError("Amount must be positive")
 
-        product = self.get_product(product_id, business)
+        product = self.get_product(product_id, business, for_update=True)
 
         if product.current_stock < amount:
             raise ValidationError("Not enough stock")
@@ -114,12 +119,13 @@ class ProductService:
         self.create_stock_log(product, -amount, reason)
         return product
 
+    @transaction.atomic
     def increase_stock(self, product_id, business, amount, reason=StockLog.ChangeReasons.RESTOCK):
         self.validate_adjustment_reason(reason)
         if amount <= 0:
             raise ValidationError("Amount must be positive")
 
-        product = self.get_product(product_id, business)
+        product = self.get_product(product_id, business, for_update=True)
 
         product.current_stock += amount
         product.save()

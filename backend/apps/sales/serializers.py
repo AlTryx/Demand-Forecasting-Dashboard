@@ -1,14 +1,14 @@
 from rest_framework import serializers
 
-from .models import ImportJob
+from .models import ImportJob, Order
 
 class OrderItemSerializer(serializers.Serializer):
     product_id = serializers.IntegerField()
     quantity = serializers.IntegerField(min_value=1)
 
 class CheckoutSerializer(serializers.Serializer):
-    payment_method = serializers.CharField()
-    items = OrderItemSerializer(many=True)
+    payment_method = serializers.ChoiceField(choices=Order.PaymentMethods.choices)
+    items = OrderItemSerializer(many=True, allow_empty=False)
 
 
 class ImportJobSerializer(serializers.ModelSerializer):

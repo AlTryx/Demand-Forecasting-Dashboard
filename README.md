@@ -206,7 +206,7 @@ All endpoints are under `/api/` and require a `Bearer` JWT except where noted.
 | POST   | `/api/businesses/{id}/activate/`  | switch active workspace        |
 | GET    | `/api/businesses/me/`             | the active business, or 403 `no_active_business` |
 | —      | `/api/products/…`                 | CRUD + search/low_stock/out_of_stock/stock moves |
-| POST   | `/api/sales/checkout/`            | order + lines + stock decrement, atomic |
+| POST   | `/api/sales/checkout/`            | order + lines + stock decrement + daily sales, atomic; 400 on bad payment method, no items or too little stock |
 | POST   | `/api/sales/imports/`             | CSV upload (multipart `file`), runs in the background |
 | GET    | `/api/sales/imports/{id}/`        | import job progress and row errors |
 | GET    | `/api/forecasting/results/`       | latest forecast per product, paginated; optional `?product_id=` |
@@ -280,7 +280,7 @@ python manage.py evaluate_forecast          # on the sales in the database
 | ML pipeline                                       | ✅ "Run forecast" button / `POST /api/forecasting/results/run/` |
 | Analytics summary / timeline / top products       | ✅ works                        |
 | `EvaluationMetric` (forecast accuracy)            | ❌ model only, no API           |
-| Tests                                             | ✅ 71 tests incl. tenant isolation |
+| Tests                                             | ✅ 100 tests incl. tenant isolation |
 | OIDC / Google sign-in                             | ❌ scaffolding only             |
 | Frontend token refresh                            | ✅ a 401 refreshes once and retries |
 | CI, Dockerfile, docker-compose                    | ❌ none                         |
