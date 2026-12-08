@@ -69,7 +69,7 @@ export function Sidebar({
     }
     setSettings({
       currency: profile.currency,
-      horizonDays: profile.horizon_days,
+      horizonDays: 7,
       stockoutAlerts: profile.stockout_alerts,
       weeklyDigest: profile.weekly_digest,
       liveStream: profile.live_stream,
@@ -224,12 +224,12 @@ export function Sidebar({
 
         <BusinessInfoCard collapsed={collapsed} />
 
-        {/* Model health footer */}
+        {/* Settings footer */}
         <div className="border-t border-sidebar-border px-3 py-4">
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            title={collapsed ? "Model Health — Online" : undefined}
+            title={collapsed ? "Settings" : undefined}
             className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
             <Activity className="size-4 shrink-0" aria-hidden="true" />
@@ -239,14 +239,7 @@ export function Sidebar({
                 collapsed ? "md:w-0 md:overflow-hidden md:opacity-0" : "opacity-100",
               )}
             >
-              Model Health
-            </span>
-            <span
-              className="relative flex size-2 shrink-0"
-              aria-label="Model is online"
-            >
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-accent" />
+              Settings
             </span>
           </button>
         </div>
@@ -257,14 +250,7 @@ export function Sidebar({
         onClose={() => setSettingsOpen(false)}
         settings={settings}
         onSave={async (nextSettings) => {
-          await updateProfile({
-            currency: nextSettings.currency,
-            horizon_days: nextSettings.horizonDays,
-            stockout_alerts: nextSettings.stockoutAlerts,
-            weekly_digest: nextSettings.weeklyDigest,
-            live_stream: nextSettings.liveStream,
-          })
-          setSettings(nextSettings)
+          setSettings({ ...nextSettings, horizonDays: 7 })
         }}
         profile={profile}
         profileLoading={profileLoading}

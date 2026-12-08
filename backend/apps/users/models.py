@@ -28,13 +28,20 @@ class User(AbstractUser, TimeStampedModel):
     )
     oidc_sub = models.CharField(max_length=255, unique=True, null=True, blank=True)
     currency = models.CharField(max_length=3, choices=[("EUR", "EUR"), ("USD", "USD")], default="EUR")
-    horizon_days = models.PositiveSmallIntegerField(choices=[(7, "7 days"), (14, "14 days"), (30, "30 days")], default=30)
+    horizon_days = models.PositiveSmallIntegerField(choices=[(7, "7 days")], default=7)
     stockout_alerts = models.BooleanField(default=True)
     weekly_digest = models.BooleanField(default=False)
     live_stream = models.BooleanField(default=True)
 
     USERNAME_FIELD = "username"
     REQUIRED_FIELDS = ["email", "first_name", "last_name"]
+
+    def save(self, *args, **kwargs):
+        self.horizon_days = 7
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"horizon_days"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.username

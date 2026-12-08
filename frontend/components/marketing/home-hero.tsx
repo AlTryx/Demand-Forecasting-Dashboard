@@ -14,7 +14,7 @@ const ShaderBackground = dynamic(
 const STATS = [
   { value: "94.7%", label: "Ensemble Accuracy" },
   { value: "< 5 min", label: "Setup Time" },
-  { value: "30-Day", label: "Forecast Horizon" },
+  { value: "7-Day", label: "Forecast Horizon" },
 ]
 
 export function HomeHero() {
@@ -28,7 +28,6 @@ export function HomeHero() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-background" />
 
       <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-4 py-24 text-center">
-
         <motion.h1
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}

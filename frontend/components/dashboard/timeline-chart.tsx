@@ -11,7 +11,8 @@ import {
   YAxis,
 } from "recharts"
 import type { SalesTimeline } from "@/lib/types/analytics"
-import { formatCompact, formatCurrencyEUR, formatNumber, formatWeekLabel } from "@/lib/format"
+import { formatCompact, formatNumber, formatWeekLabel } from "@/lib/format"
+import { useMoney } from "@/lib/hooks/use-money"
 
 type TimelinePoint = {
   label: string
@@ -110,6 +111,7 @@ function ChartTooltip({
   payload?: Array<{ payload: TimelinePoint }>
   label?: string
 }) {
+  const { money } = useMoney()
   if (!active || !payload?.length) return null
   const point = payload[0].payload
   const value = point.isForecast ? point.predicted : point.actual
@@ -134,7 +136,7 @@ function ChartTooltip({
         {point.revenue !== null && (
           <p className="font-mono text-xs tabular-nums text-accent font-medium">
             {point.isForecast ? "≈ " : ""}
-            {formatCurrencyEUR(point.revenue)}
+            {money(point.revenue)}
             {point.isForecast ? " (est.)" : ""}
           </p>
         )}

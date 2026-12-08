@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react"
 import { Download, Eye } from "lucide-react"
 import type { ForecastResult } from "@/lib/types/analytics"
-import { formatCurrencyEUR, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { useMoney } from "@/lib/hooks/use-money"
 
 const MAX_ROWS = 50
 
@@ -29,7 +30,7 @@ const COLUMNS: { key: ColumnKey; label: string; align?: "right" }[] = [
   { key: "productName", label: "Product" },
   { key: "predicted", label: "Volume (units)", align: "right" },
   { key: "range", label: "Range", align: "right" },
-  { key: "estimatedValue", label: "Est. Value (EUR)", align: "right" },
+  { key: "estimatedValue", label: "Est. Value", align: "right" },
   { key: "confidence", label: "Confidence", align: "right" },
 ]
 
@@ -57,6 +58,7 @@ function csvCell(value: string | number | null) {
 }
 
 export function ForecastTable({ forecasts }: ForecastTableProps) {
+  const { currency, convert, money } = useMoney()
   const rows = useMemo(() => toRows(forecasts ?? []), [forecasts])
   const [visible, setVisible] = useState<Record<ColumnKey, boolean>>({
     targetDate: true,
@@ -69,14 +71,14 @@ export function ForecastTable({ forecasts }: ForecastTableProps) {
   const shown = COLUMNS.filter((column) => visible[column.key])
 
   const handleExport = () => {
-    const headers = COLUMNS.map((c) => c.label)
+    const headers = COLUMNS.map((c) => (c.key === "estimatedValue" ? `${c.label} (${currency})` : c.label))
     const lines = rows.map((row) =>
       [
         row.targetDate,
         row.productName,
         row.predicted,
         row.lower !== null && row.upper !== null ? `${row.lower}-${row.upper}` : "",
-        row.estimatedValue === null ? "" : row.estimatedValue.toFixed(2),
+        row.estimatedValue === null ? "" : convert(row.estimatedValue).toFixed(2),
         row.confidence.toFixed(4),
       ]
         .map(csvCell)
@@ -123,7 +125,7 @@ export function ForecastTable({ forecasts }: ForecastTableProps) {
       case "estimatedValue":
         return (
           <span className="font-mono text-sm font-medium tabular-nums text-accent">
-            {row.estimatedValue === null ? "—" : formatCurrencyEUR(row.estimatedValue)}
+            {row.estimatedValue === null ? "—" : money(row.estimatedValue)}
           </span>
         )
       case "confidence":

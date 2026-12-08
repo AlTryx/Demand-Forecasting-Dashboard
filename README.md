@@ -199,6 +199,7 @@ All endpoints are under `/api/` and require a `Bearer` JWT except where noted.
 | ------ | --------------------------------- | ------------------------------ |
 | POST   | `/api/user/registration/`         | public                         |
 | GET    | `/api/user/me/`                   |                                |
+| GET    | `/api/exchange-rate/`             | daily EUR→USD from the European Central Bank; amounts are stored in EUR, CSV revenue included |
 | POST   | `/api/token/`                     | public — returns access+refresh |
 | POST   | `/api/token/refresh/`             | public                         |
 | GET    | `/api/businesses/`                | memberships of the current user |

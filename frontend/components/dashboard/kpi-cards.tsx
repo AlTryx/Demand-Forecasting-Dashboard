@@ -1,7 +1,10 @@
+"use client"
+
 import type { ReactNode } from "react"
-import { ArrowDownRight, ArrowUpRight, Euro, Package, Sparkles } from "lucide-react"
+import { ArrowDownRight, ArrowUpRight, DollarSign, Euro, Package, Sparkles } from "lucide-react"
 import type { ForecastPoint, SalesSummary } from "@/lib/types/analytics"
-import { formatCurrencyEUR, formatDate, formatNumber, percentChange } from "@/lib/format"
+import { formatDate, formatNumber, percentChange } from "@/lib/format"
+import { useMoney } from "@/lib/hooks/use-money"
 import { cn } from "@/lib/utils"
 
 type KpiCardsProps = {
@@ -11,6 +14,7 @@ type KpiCardsProps = {
 }
 
 export function KpiCards({ summary, forecast, isOverview }: KpiCardsProps) {
+  const { currency, money } = useMoney()
   if (!summary) {
     return (
       <section aria-label="Key performance indicators" className="grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -29,8 +33,8 @@ export function KpiCards({ summary, forecast, isOverview }: KpiCardsProps) {
     <section aria-label="Key performance indicators" className="grid grid-cols-1 gap-6 md:grid-cols-3">
       <KpiCard
         title="Total Revenue"
-        icon={<Euro className="size-4" aria-hidden="true" />}
-        value={<span className="text-2xl">{formatCurrencyEUR(summary.total_revenue)}</span>}
+        icon={currency === "USD" ? <DollarSign className="size-4" aria-hidden="true" /> : <Euro className="size-4" aria-hidden="true" />}
+        value={<span className="text-2xl">{money(summary.total_revenue)}</span>}
         footer={
           summary.date_from && summary.date_to
             ? `${formatDate(summary.date_from)} – ${formatDate(summary.date_to)}${
@@ -85,7 +89,7 @@ export function KpiCards({ summary, forecast, isOverview }: KpiCardsProps) {
         }
         footer={
           forecast
-            ? `${forecastValue !== null ? `≈ ${formatCurrencyEUR(forecastValue)} · ` : ""}${Math.round(
+            ? `${forecastValue !== null ? `≈ ${money(forecastValue)} · ` : ""}${Math.round(
                 forecast.confidence * 100,
               )}% confidence`
             : "Not run yet · use Run forecast"
