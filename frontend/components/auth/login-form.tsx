@@ -6,7 +6,6 @@ import { useState, type FormEvent } from "react"
 import { motion } from "framer-motion"
 import { useAuth } from "@/lib/auth/auth-context"
 import { ApiError } from "@/lib/api/client"
-import { AuthDivider, GoogleButton } from "./google-button"
 
 export function LoginForm() {
   const router = useRouter()
@@ -26,6 +25,8 @@ export function LoginForm() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 0) {
         setError("Could not reach the server. Please try again.")
+      } else if (err instanceof ApiError && err.status === 429) {
+        setError("Too many attempts. Wait a minute and try again.")
       } else {
         setError("Invalid username or password")
       }
@@ -57,11 +58,6 @@ export function LoginForm() {
       )}
 
       <div className="mt-6">
-        <GoogleButton label="Sign in" />
-      </div>
-      <AuthDivider />
-
-      <div className="mt-4">
         <label
           htmlFor="username"
           className="mb-1 block text-xs font-medium text-muted-foreground"

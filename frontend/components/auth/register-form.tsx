@@ -6,7 +6,6 @@ import { useState, type FormEvent } from "react"
 import { motion } from "framer-motion"
 import { useAuth } from "@/lib/auth/auth-context"
 import { ApiError } from "@/lib/api/client"
-import { AuthDivider, GoogleButton } from "./google-button"
 
 const FIELDS = [
   { id: "username", label: "Username", type: "text", autoComplete: "username" },
@@ -68,11 +67,6 @@ export function RegisterForm() {
           {error}
         </p>
       )}
-
-      <div className="mt-6">
-        <GoogleButton label="Sign up" />
-      </div>
-      <AuthDivider />
 
       {FIELDS.map((field) => (
         <div key={field.id} className="mt-4">

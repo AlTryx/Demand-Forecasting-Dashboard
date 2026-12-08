@@ -199,9 +199,11 @@ All endpoints are under `/api/` and require a `Bearer` JWT except where noted.
 | ------ | --------------------------------- | ------------------------------ |
 | POST   | `/api/user/registration/`         | public                         |
 | GET    | `/api/user/me/`                   |                                |
+
 | GET    | `/api/exchange-rate/`             | daily EUR→USD from the European Central Bank; amounts are stored in EUR, CSV revenue included |
-| POST   | `/api/token/`                     | public — returns access+refresh |
+| POST   | `/api/token/`                     | public — returns access (15 min) + refresh (1 day); 5 attempts per minute per IP |
 | POST   | `/api/token/refresh/`             | public                         |
+| POST   | `/api/token/logout/`              | invalidates the refresh token  |
 | GET    | `/api/businesses/`                | memberships of the current user |
 | POST   | `/api/businesses/`                | create + become owner          |
 | POST   | `/api/businesses/{id}/activate/`  | switch active workspace        |
@@ -297,7 +299,7 @@ python manage.py evaluate_forecast          # on the sales in the database
 | Analytics summary / timeline / top products       | ✅ works                        |
 | `EvaluationMetric` (forecast accuracy)            | ❌ model only, no API           |
 | Tests                                             | ✅ 100 tests incl. tenant isolation |
-| OIDC / Google sign-in                             | ❌ scaffolding only             |
+| OIDC / Google sign-in                             | ❌ not offered                  |
 | Frontend token refresh                            | ✅ a 401 refreshes once and retries |
 | CI, Dockerfile, docker-compose                    | ❌ none                         |
 

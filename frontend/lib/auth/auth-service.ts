@@ -45,6 +45,10 @@ export function login(username: string, password: string) {
   })
 }
 
+export function logout(refresh: string) {
+  return apiFetch("/api/token/logout/", { method: "POST", body: { refresh } })
+}
+
 /** POST /api/token/refresh/ — exchange a refresh token for a new access token. */
 export function refreshAccessToken(refresh: string) {
   return apiFetch<TokenResponse>("/api/token/refresh/", {
