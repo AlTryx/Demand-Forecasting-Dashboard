@@ -20,8 +20,11 @@ from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 
 from apps.users.auth_views import LoginView
 
+from core.exchange import ExchangeRateView
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/exchange-rate/", ExchangeRateView.as_view(), name="exchange-rate"),
     path("api/user/", include("apps.users.urls")),
     path("api/businesses/", include("apps.businesses.urls")),
     path("api/products/", include("apps.products.urls")),

@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import action
 from .serializers.user_serializer import UserSerializer
 from .serializers.registration_serializer import RegistrationSerializer
-from .services import UserService
+
 
 class UserViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]

@@ -199,6 +199,8 @@ All endpoints are under `/api/` and require a `Bearer` JWT except where noted.
 | ------ | --------------------------------- | ------------------------------ |
 | POST   | `/api/user/registration/`         | public                         |
 | GET    | `/api/user/me/`                   |                                |
+
+| GET    | `/api/exchange-rate/`             | daily EUR→USD from the European Central Bank; amounts are stored in EUR, CSV revenue included |
 | POST   | `/api/token/`                     | public — returns access (15 min) + refresh (1 day); 5 attempts per minute per IP |
 | POST   | `/api/token/refresh/`             | public                         |
 | POST   | `/api/token/logout/`              | invalidates the refresh token  |
@@ -207,18 +209,33 @@ All endpoints are under `/api/` and require a `Bearer` JWT except where noted.
 | POST   | `/api/businesses/{id}/activate/`  | switch active workspace        |
 | GET    | `/api/businesses/me/`             | the active business, or 403 `no_active_business` |
 | —      | `/api/products/…`                 | CRUD + search/low_stock/out_of_stock/stock moves |
-| POST   | `/api/sales/checkout/`            | order + lines + stock decrement, atomic |
+| POST   | `/api/sales/checkout/`            | order + lines + stock decrement + daily sales, atomic; 400 on bad payment method, no items or too little stock |
 | POST   | `/api/sales/imports/`             | CSV upload (multipart `file`), runs in the background |
 | GET    | `/api/sales/imports/{id}/`        | import job progress and row errors |
 | GET    | `/api/forecasting/results/`       | latest forecast per product, paginated; optional `?product_id=` |
 | POST   | `/api/forecasting/results/run/`   | forecast the active business now |
 | GET    | `/api/analytics/summary/` · `timeline/` · `top-products/` | dashboard figures |
-| GET    | `/api/inventory/results/`         | empty until inventory rows are generated |
+| GET    | `/api/inventory/results/`         | days of stock left, reorder quantity and status per forecasted product |
+| GET    | `/api/inventory/results/overview/` | products at stock-out risk and capital needed to restock (at selling price) |
 
 Every endpoint from `/api/products/` down is scoped to the active business.
 
 `drf-spectacular` is installed and configured as the schema class but is not yet
 added to `INSTALLED_APPS`, so there is no `/api/docs/` route.
+
+---
+
+## Roles
+
+Enforced on the server (`core/tenancy.py`); a blocked action returns 403.
+
+| Action                                   | Owner | Manager | Employee |
+| ---------------------------------------- | ----- | ------- | -------- |
+| View products, stock history, dashboard  | yes   | yes     | yes      |
+| Checkout and stock adjustments           | yes   | yes     | yes      |
+| Create, edit, delete products            | yes   | yes     | no       |
+| Import sales CSV                         | yes   | yes     | no       |
+| Run a forecast                           | yes   | yes     | no       |
 
 ---
 
@@ -277,11 +294,11 @@ python manage.py evaluate_forecast          # on the sales in the database
 | Dashboard UI                                      | ✅ reads the API                |
 | Product endpoints                                 | ✅ works                        |
 | CSV sales import                                  | ✅ works                        |
-| Inventory endpoints                               | ⚠️ run, but no rows are ever created |
+| Inventory endpoints                               | ✅ filled by each forecast run   |
 | ML pipeline                                       | ✅ "Run forecast" button / `POST /api/forecasting/results/run/` |
 | Analytics summary / timeline / top products       | ✅ works                        |
 | `EvaluationMetric` (forecast accuracy)            | ❌ model only, no API           |
-| Tests                                             | ✅ 71 tests incl. tenant isolation |
+| Tests                                             | ✅ 100 tests incl. tenant isolation |
 | OIDC / Google sign-in                             | ❌ not offered                  |
 | Frontend token refresh                            | ✅ a 401 refreshes once and retries |
 | CI, Dockerfile, docker-compose                    | ❌ none                         |
@@ -290,14 +307,11 @@ python manage.py evaluate_forecast          # on the sales in the database
 
 ## Known issues
 
-1. **Nothing creates `Inventory` rows**, so the inventory endpoints and
-   stock-out figures stay empty.
-2. **No scheduled forecast run.** `manage.py run_forecast` has to be started
+1. **No scheduled forecast run.** `manage.py run_forecast` has to be started
    by hand or from a scheduler.
-3. **`EvaluationMetric.absolute_error`** is `max_digits=5, decimal_places=2`,
+2. **`EvaluationMetric.absolute_error`** is `max_digits=5, decimal_places=2`,
    which overflows above 999.99.
-4. **Roles are not enforced.** An employee can do everything an owner can.
-5. **Bare `python manage.py test` fails to import some test modules**, because
+3. **Bare `python manage.py test` fails to import some test modules**, because
    `backend/` and its parent folder both contain an `__init__.py`. Run tests
    with app labels:
    `python manage.py test core apps.users apps.businesses apps.products apps.sales apps.forecasting apps.inventory apps.analytics`

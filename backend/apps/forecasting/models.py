@@ -4,7 +4,6 @@ from core.models import TimeStampedModel
 class ForecastResult(TimeStampedModel):
     class HorizonOptions(models.IntegerChoices):
         ONE_WEEK = 7, "7 DAYS"
-        ONE_MONTH = 30, "30 DAYS"
 
     class Methods(models.TextChoices):
         LIGHTGBM = "lightgbm", "LightGBM model"
@@ -15,11 +14,16 @@ class ForecastResult(TimeStampedModel):
     predicted_quantity = models.IntegerField()
     lower_bound = models.IntegerField(null=True, blank=True)
     upper_bound = models.IntegerField(null=True, blank=True)
-    horizon = models.IntegerField(choices=HorizonOptions)
+    horizon = models.IntegerField(choices=HorizonOptions, default=HorizonOptions.ONE_WEEK)
     confidence_score = models.DecimalField(max_digits=7, decimal_places=4)
     generated_at = models.DateTimeField(auto_now_add=True)
     week_start = models.DateField(null=True, blank=True)
     method = models.CharField(max_length=20, choices=Methods.choices, default=Methods.LIGHTGBM)
+
+    def save(self, *args, **kwargs):
+        self.horizon = self.HorizonOptions.ONE_WEEK
+        super().save(*args, **kwargs)
+
     class Meta:
         indexes = [
             models.Index(fields=["product"]),

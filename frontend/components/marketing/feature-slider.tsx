@@ -32,7 +32,7 @@ const FEATURES: Feature[] = [
   {
     title: "Predictive timelines",
     description:
-      "Blend historical sales with model forecasts and confidence bands across a 30-day horizon.",
+      "Blend historical sales with model forecasts and confidence bands across a 7-day horizon.",
     icon: LineChart,
     path: "/dashboard/timeline",
     image: {

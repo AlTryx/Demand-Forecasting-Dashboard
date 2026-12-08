@@ -20,7 +20,7 @@ export type UserProfile = {
   first_name: string
   last_name: string
   currency: "EUR" | "USD"
-  horizon_days: 7 | 14 | 30
+  horizon_days: 7
   stockout_alerts: boolean
   weekly_digest: boolean
   live_stream: boolean
@@ -31,7 +31,7 @@ export type UpdateProfilePayload = {
   last_name?: string
   email?: string
   currency?: "EUR" | "USD"
-  horizon_days?: 7 | 14 | 30
+  horizon_days?: 7
   stockout_alerts?: boolean
   weekly_digest?: boolean
   live_stream?: boolean

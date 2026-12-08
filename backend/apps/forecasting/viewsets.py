@@ -19,6 +19,7 @@ class ForecastingViewSet(BusinessScopedMixin, mixins.ListModelMixin, viewsets.Ge
     serializer_class = ForecastResultSerializer
     pagination_class = ForecastPagination
     queryset = ForecastResult.objects.none()
+    manager_actions = frozenset({"run"})
 
     def get_queryset(self):
         product_id = self.request.query_params.get("product_id")

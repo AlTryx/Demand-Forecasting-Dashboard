@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { Product, ProductInput } from "@/lib/types/product"
+import { useMoney } from "@/lib/hooks/use-money"
 
 type FormState = {
   name: string
@@ -39,6 +40,7 @@ export function ProductForm({
   onSubmit,
   onCancel,
 }: ProductFormProps) {
+  const { currency, rate, loading, convert, toEur } = useMoney()
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
 
   useEffect(() => {
@@ -47,13 +49,13 @@ export function ProductForm({
         ? {
             name: initialValue.name,
             category: initialValue.category,
-            price: initialValue.price,
+            price: convert(Number(initialValue.price)).toFixed(2),
             current_stock: String(initialValue.current_stock),
             stock_keeping_unit: initialValue.stock_keeping_unit ?? "",
           }
         : EMPTY_FORM,
     )
-  }, [initialValue])
+  }, [initialValue, rate])
 
   const updateField = (field: keyof FormState, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -61,10 +63,11 @@ export function ProductForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const unchanged = initialValue && form.price === convert(Number(initialValue.price)).toFixed(2)
     await onSubmit({
       name: form.name.trim(),
       category: form.category.trim(),
-      price: form.price.trim(),
+      price: unchanged ? initialValue.price : toEur(Number(form.price)).toFixed(2),
       current_stock: Number.parseInt(form.current_stock, 10) || 0,
       stock_keeping_unit: form.stock_keeping_unit.trim() || null,
     })
@@ -111,7 +114,7 @@ export function ProductForm({
           />
         </Field>
 
-        <Field id="product-price" label="Price (€) *">
+        <Field id="product-price" label={`Price (${currency === "USD" ? "$" : "€"}) *`}>
           <Input
             id="product-price"
             type="number"
@@ -153,7 +156,7 @@ export function ProductForm({
         <Button type="button" variant="outline" onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={submitting || loading}>
           {submitting ? (isEdit ? "Saving…" : "Creating…") : isEdit ? "Save changes" : "Create product"}
         </Button>
       </div>

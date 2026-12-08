@@ -27,10 +27,11 @@ class ForecastResultSerializer(serializers.ModelSerializer):
             'generated_at',
             'target_date'
         ]
+        read_only_fields = ['horizon', 'horizon_display', 'target_date']
 
     def get_target_date(self, obj):
         if obj.week_start:
             return obj.week_start.isoformat()
         base_time = obj.generated_at if obj.generated_at else obj.created_at
-        delivery_date = base_time + timedelta(days=obj.horizon)
+        delivery_date = base_time + timedelta(days=7)
         return delivery_date.strftime('%Y-%m-%d')

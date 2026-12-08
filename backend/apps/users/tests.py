@@ -31,7 +31,7 @@ class UserProfileEndpointTests(TestCase):
             "first_name": "Alex",
             "last_name": "Morgan",
             "currency": "EUR",
-            "horizon_days": 30,
+            "horizon_days": 7,
             "stockout_alerts": True,
             "weekly_digest": False,
             "live_stream": True,
@@ -73,7 +73,7 @@ class UserProfileEndpointTests(TestCase):
 
         response = self.client.patch(self.url, {
             "currency": "USD",
-            "horizon_days": 14,
+            "horizon_days": 7,
             "stockout_alerts": False,
             "weekly_digest": True,
             "live_stream": False,
@@ -82,11 +82,26 @@ class UserProfileEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertEqual(self.user.currency, "USD")
-        self.assertEqual(self.user.horizon_days, 14)
+        self.assertEqual(self.user.horizon_days, 7)
         self.assertFalse(self.user.stockout_alerts)
         self.assertTrue(self.user.weekly_digest)
         self.assertFalse(self.user.live_stream)
 
         reread = self.client.get(self.url)
         self.assertEqual(reread.data["currency"], "USD")
-        self.assertEqual(reread.data["horizon_days"], 14)
+        self.assertEqual(reread.data["horizon_days"], 7)
+
+    def test_me_rejects_non_seven_day_horizon(self):
+        self.client.force_authenticate(self.user)
+
+        for horizon in (14, 30):
+            with self.subTest(horizon=horizon):
+                response = self.client.patch(self.url, {
+                    "horizon_days": horizon,
+                }, format="json")
+
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("horizon_days", response.data)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.horizon_days, 7)
