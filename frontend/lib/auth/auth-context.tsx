@@ -13,6 +13,7 @@ import {
   getCurrentUser,
   updateCurrentUser,
   login as loginRequest,
+  logout as logoutRequest,
   register as registerRequest,
   type RegisterPayload,
   type UpdateProfilePayload,
@@ -21,6 +22,7 @@ import {
 import {
   clearTokens,
   getAccessToken,
+  getRefreshToken,
   setTokens,
 } from "@/lib/auth/tokens"
 
@@ -89,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
+    const refresh = getRefreshToken()
+    if (refresh) logoutRequest(refresh).catch(() => {})
     clearTokens()
     setIsAuthenticated(false)
     setProfile(null)

@@ -16,7 +16,9 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
+
+from apps.users.auth_views import LoginView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -27,6 +29,7 @@ urlpatterns = [
     path("api/forecasting/", include("apps.forecasting.urls")),
     path("api/sales/", include("apps.sales.urls")),
     path("api/analytics/", include("apps.analytics.urls")),
-    path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("api/token/", LoginView.as_view(), name="token_obtain_pair"),
+    path("api/token/logout/", TokenBlacklistView.as_view(), name="token_logout"),
     path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
 ]
