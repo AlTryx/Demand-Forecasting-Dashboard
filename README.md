@@ -213,7 +213,8 @@ All endpoints are under `/api/` and require a `Bearer` JWT except where noted.
 | GET    | `/api/forecasting/results/`       | latest forecast per product, paginated; optional `?product_id=` |
 | POST   | `/api/forecasting/results/run/`   | forecast the active business now |
 | GET    | `/api/analytics/summary/` · `timeline/` · `top-products/` | dashboard figures |
-| GET    | `/api/inventory/results/`         | empty until inventory rows are generated |
+| GET    | `/api/inventory/results/`         | days of stock left, reorder quantity and status per forecasted product |
+| GET    | `/api/inventory/results/overview/` | products at stock-out risk and capital needed to restock (at selling price) |
 
 Every endpoint from `/api/products/` down is scoped to the active business.
 
@@ -277,7 +278,7 @@ python manage.py evaluate_forecast          # on the sales in the database
 | Dashboard UI                                      | ✅ reads the API                |
 | Product endpoints                                 | ✅ works                        |
 | CSV sales import                                  | ✅ works                        |
-| Inventory endpoints                               | ⚠️ run, but no rows are ever created |
+| Inventory endpoints                               | ✅ filled by each forecast run   |
 | ML pipeline                                       | ✅ "Run forecast" button / `POST /api/forecasting/results/run/` |
 | Analytics summary / timeline / top products       | ✅ works                        |
 | `EvaluationMetric` (forecast accuracy)            | ❌ model only, no API           |
@@ -290,14 +291,12 @@ python manage.py evaluate_forecast          # on the sales in the database
 
 ## Known issues
 
-1. **Nothing creates `Inventory` rows**, so the inventory endpoints and
-   stock-out figures stay empty.
-2. **No scheduled forecast run.** `manage.py run_forecast` has to be started
+1. **No scheduled forecast run.** `manage.py run_forecast` has to be started
    by hand or from a scheduler.
-3. **`EvaluationMetric.absolute_error`** is `max_digits=5, decimal_places=2`,
+2. **`EvaluationMetric.absolute_error`** is `max_digits=5, decimal_places=2`,
    which overflows above 999.99.
-4. **Roles are not enforced.** An employee can do everything an owner can.
-5. **Bare `python manage.py test` fails to import some test modules**, because
+3. **Roles are not enforced.** An employee can do everything an owner can.
+4. **Bare `python manage.py test` fails to import some test modules**, because
    `backend/` and its parent folder both contain an `__init__.py`. Run tests
    with app labels:
    `python manage.py test core apps.users apps.businesses apps.products apps.sales apps.forecasting apps.inventory apps.analytics`
