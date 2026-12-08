@@ -5,10 +5,11 @@ import { Settings as SettingsIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Modal } from "./modal"
 import type { UpdateProfilePayload, UserProfile } from "@/lib/auth/auth-service"
+import { useMoney } from "@/lib/hooks/use-money"
 
 export type DashboardSettings = {
   currency: "EUR" | "USD"
-  horizonDays: 7 | 14 | 30
+  horizonDays: 7
   stockoutAlerts: boolean
   weeklyDigest: boolean
   liveStream: boolean
@@ -16,7 +17,7 @@ export type DashboardSettings = {
 
 export const DEFAULT_SETTINGS: DashboardSettings = {
   currency: "EUR",
-  horizonDays: 30,
+  horizonDays: 7,
   stockoutAlerts: true,
   weeklyDigest: false,
   liveStream: true,
@@ -122,6 +123,12 @@ export function SettingsDialog({
   })
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const { rate, rateDate, unavailable } = useMoney()
+  const rateNote = unavailable
+    ? "Exchange rate unavailable, so amounts are shown in EUR."
+    : rateDate
+      ? `1 € = ${rate} $ · European Central Bank, ${rateDate}`
+      : null
 
   // Reset the working copies whenever the dialog is (re)opened.
   useEffect(() => {
@@ -169,7 +176,15 @@ export function SettingsDialog({
               setSaving(true)
               setSaveError(null)
               try {
-                await Promise.all([onSave(draft), onSaveProfile(profileDraft)])
+                await onSaveProfile({
+                  ...profileDraft,
+                  currency: draft.currency,
+                  horizon_days: 7,
+                  stockout_alerts: draft.stockoutAlerts,
+                  weekly_digest: draft.weeklyDigest,
+                  live_stream: draft.liveStream,
+                })
+                await onSave(draft)
                 onClose()
               } catch (error) {
                 setSaveError(error instanceof Error ? error.message : "Could not save settings")
@@ -242,16 +257,13 @@ export function SettingsDialog({
             { value: "USD", label: "USD ($)" },
           ]}
         />
-        <SegmentedControl
-          label="Forecast horizon"
-          value={draft.horizonDays}
-          onChange={(v) => set("horizonDays", v)}
-          options={[
-            { value: 7, label: "7 days" },
-            { value: 14, label: "14 days" },
-            { value: 30, label: "30 days" },
-          ]}
-        />
+        {rateNote && <p className="-mt-3 text-xs text-muted-foreground">{rateNote}</p>}
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-foreground">Forecast horizon</span>
+          <div className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">
+            7 days
+          </div>
+        </div>
 
         <div className="flex flex-col gap-4 border-t border-border pt-5">
           <Toggle
