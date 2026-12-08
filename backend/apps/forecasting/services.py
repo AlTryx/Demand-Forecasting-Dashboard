@@ -8,6 +8,7 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.inventory.services import InventoryService
 from apps.products.models import Product
 from apps.sales.models import DailySales, OrderLine
 from . import ml
@@ -120,5 +121,6 @@ class ForecastingService:
                     "updated_at",
                 ],
             )
+            InventoryService.refresh([forecast.product_id for forecast in forecasts])
         logger.info("Saved %d forecasts", len(forecasts))
         return len(forecasts)
