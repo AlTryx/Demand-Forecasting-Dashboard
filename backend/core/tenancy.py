@@ -4,6 +4,9 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from apps.users.models import BusinessUser
 
 
+MANAGING_ROLES = (BusinessUser.Roles.OWNER, BusinessUser.Roles.MANAGER)
+
+
 class NoActiveBusiness(PermissionDenied):
     default_detail = "You have no active business. Create or select one first."
     default_code = "no_active_business"
@@ -38,8 +41,18 @@ class HasActiveBusiness(BasePermission):
         return True
 
 
+class HasRequiredRole(BasePermission):
+    message = "Your role does not allow this. Ask an owner or a manager."
+
+    def has_permission(self, request, view):
+        if getattr(view, "action", None) not in view.manager_actions:
+            return True
+        return get_active_membership(request).role in MANAGING_ROLES
+
+
 class BusinessScopedMixin:
-    permission_classes = [IsAuthenticated, HasActiveBusiness]
+    permission_classes = [IsAuthenticated, HasActiveBusiness, HasRequiredRole]
+    manager_actions = frozenset()
 
     @property
     def business(self):

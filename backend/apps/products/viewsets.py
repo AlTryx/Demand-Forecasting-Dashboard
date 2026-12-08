@@ -27,6 +27,7 @@ def validation_message(exc):
 
 class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
     pagination_class = StockLogPagination
+    manager_actions = frozenset({"create", "update", "partial_update", "destroy"})
 
     def paginate_and_respond(self, queryset, serializer_class=None):
         page = self.paginate_queryset(queryset)

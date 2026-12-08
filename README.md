@@ -223,6 +223,20 @@ added to `INSTALLED_APPS`, so there is no `/api/docs/` route.
 
 ---
 
+## Roles
+
+Enforced on the server (`core/tenancy.py`); a blocked action returns 403.
+
+| Action                                   | Owner | Manager | Employee |
+| ---------------------------------------- | ----- | ------- | -------- |
+| View products, stock history, dashboard  | yes   | yes     | yes      |
+| Checkout and stock adjustments           | yes   | yes     | yes      |
+| Create, edit, delete products            | yes   | yes     | no       |
+| Import sales CSV                         | yes   | yes     | no       |
+| Run a forecast                           | yes   | yes     | no       |
+
+---
+
 ## Forecasting model
 
 `apps/forecasting/ml.py` holds the whole model and has no Django imports;
@@ -295,8 +309,7 @@ python manage.py evaluate_forecast          # on the sales in the database
    by hand or from a scheduler.
 2. **`EvaluationMetric.absolute_error`** is `max_digits=5, decimal_places=2`,
    which overflows above 999.99.
-3. **Roles are not enforced.** An employee can do everything an owner can.
-4. **Bare `python manage.py test` fails to import some test modules**, because
+3. **Bare `python manage.py test` fails to import some test modules**, because
    `backend/` and its parent folder both contain an `__init__.py`. Run tests
    with app labels:
    `python manage.py test core apps.users apps.businesses apps.products apps.sales apps.forecasting apps.inventory apps.analytics`

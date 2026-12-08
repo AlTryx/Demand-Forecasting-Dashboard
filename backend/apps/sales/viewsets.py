@@ -35,6 +35,7 @@ class SalesViewSet(BusinessScopedMixin, viewsets.ViewSet):
 
 class SalesImportViewSet(BusinessScopedMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     serializer_class = ImportJobSerializer
+    manager_actions = frozenset({"create"})
     parser_classes = [MultiPartParser]
 
     def get_queryset(self):
