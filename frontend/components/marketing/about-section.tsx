@@ -20,7 +20,7 @@ const CONTENT_SECTIONS = [
   {
     title: "How it works",
     content:
-      "Multiple statistical and machine-learning models are ensembled, then scored continuously against real outcomes. The result is a single, trustworthy forecast with confidence bands.\n\nEverything is transparent: you can inspect settings, volatility, and the live forecast log for any SKU at any time.",
+      "Multiple statistical and machine-learning models are ensembled, then scored continuously against real outcomes. The result is a single, trustworthy forecast with confidence bands.\n\nEverything is transparent: you can inspect volatility and the live forecast log for any SKU at any time.",
   },
 ]
 

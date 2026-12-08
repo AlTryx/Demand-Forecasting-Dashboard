@@ -28,12 +28,10 @@ class UserViewSet(viewsets.ViewSet):
         user = request.user
 
         if request.method == 'PATCH':
-            payload = request.data.copy()
-            payload['horizon_days'] = 7
-            serializer = UserSerializer(user, data=payload, partial=True)
+            serializer = UserSerializer(user, data=request.data, partial=True)
             if not serializer.is_valid():
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-            serializer.save(horizon_days=7)
+            serializer.save()
 
         else:
             serializer = UserSerializer(user)

@@ -32,7 +32,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
 
 class StockLogSerializer(serializers.ModelSerializer):
-    product_id = serializers.IntegerField(source="product_id", read_only=True)
+    product_id = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = StockLog

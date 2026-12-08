@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='user',
             name='horizon_days',
-            field=models.PositiveSmallIntegerField(choices=[(7, '7 days')], default=7),
+            field=models.PositiveSmallIntegerField(choices=[(7, '7 days'), (14, '14 days'), (30, '30 days')], default=30),
         ),
         migrations.AddField(
             model_name='user',
