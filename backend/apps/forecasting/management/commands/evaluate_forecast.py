@@ -1,6 +1,7 @@
 import pandas as pd
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.businesses.models import Business
 from apps.forecasting import ml
 from apps.forecasting.services import ForecastingService
 
@@ -8,18 +9,27 @@ from apps.forecasting.services import ForecastingService
 class Command(BaseCommand):
     help = (
         "Backtest the forecasting model on the last weeks of sales and compare it "
-        "with 'same as last week'. Reads the sales in the database, or a Kaggle-format "
+        "with 'same as last week'. Reads the sales of one business with --business, or a Kaggle-format "
         "CSV (date,store,item,sales) with --csv. Writes nothing."
     )
 
     def add_arguments(self, parser):
+        parser.add_argument("--business", type=int, help="Business id whose sales in the database to use")
         parser.add_argument("--csv", help="Kaggle Store Item Demand CSV, e.g. dataset/train.csv")
         parser.add_argument("--stores", type=int, help="Use only the first N stores of the CSV")
         parser.add_argument("--items", type=int, help="Use only the first N items of the CSV")
         parser.add_argument("--holdout-weeks", type=int, default=ml.HOLDOUT_WEEKS)
 
     def handle(self, *args, **options):
-        daily = self._read_csv(options) if options["csv"] else ForecastingService._fetch_sales_data()
+        if options["csv"]:
+            daily = self._read_csv(options)
+        elif options["business"] is not None:
+            business = Business.objects.filter(pk=options["business"]).first()
+            if business is None:
+                raise CommandError(f"Business {options['business']} does not exist.")
+            daily = ForecastingService._fetch_business_sales(business)
+        else:
+            raise CommandError("Give --business <id> or --csv <file>.")
 
         report = ml.evaluate(daily, holdout_weeks=options["holdout_weeks"])
         if report is None:
