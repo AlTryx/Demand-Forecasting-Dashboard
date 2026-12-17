@@ -1,3 +1,4 @@
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import viewsets, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -5,9 +6,9 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from django.utils.dateparse import parse_date, parse_datetime
 from core.tenancy import BusinessScopedMixin
-from .serializers import ProductSerializer, StockLogSerializer
+from .serializers import ProductSerializer, StockAdjustmentSerializer, StockLogSerializer
 from .services import ProductService
-from .models import StockLog
+from .models import Product, StockLog
 
 
 class StockLogPagination(PageNumberPagination):
@@ -27,6 +28,8 @@ def validation_message(exc):
 
 class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
     pagination_class = StockLogPagination
+    serializer_class = ProductSerializer
+    queryset = Product.objects.none()
     manager_actions = frozenset({"create", "update", "partial_update", "destroy"})
 
     def paginate_and_respond(self, queryset, serializer_class=None):
@@ -49,6 +52,7 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
 
         return self.paginate_and_respond(products)
 
+    @extend_schema(request=ProductSerializer, responses={201: ProductSerializer, 400: None})
     def create(self, request):
         service = ProductService()
 
@@ -76,6 +80,7 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
         serializer = ProductSerializer(product)
         return Response(serializer.data)
 
+    @extend_schema(request=ProductSerializer, responses={200: ProductSerializer, 400: None})
     def update(self, request, pk=None):
         service = ProductService()
 
@@ -97,6 +102,7 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    @extend_schema(request=ProductSerializer, responses={200: ProductSerializer, 400: None})
     def partial_update(self, request, pk=None):
         service = ProductService()
 
@@ -132,6 +138,10 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
 
     # Custom endpoints
 
+    @extend_schema(
+        parameters=[OpenApiParameter("q", str, required=True, description="Name or SKU contains")],
+        responses={200: ProductSerializer(many=True), 400: None},
+    )
     @action(detail=False, methods=["get"], url_path="search")
     def search(self, request):
         service = ProductService()
@@ -148,6 +158,10 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
         products = service.search_products_by_name(business, query)
         return self.paginate_and_respond(products)
 
+    @extend_schema(
+        parameters=[OpenApiParameter("threshold", int, description="Default 10")],
+        responses=ProductSerializer(many=True),
+    )
     @action(detail=False, methods=["get"], url_path="low_stock")
     def low_stock(self, request):
         service = ProductService()
@@ -158,6 +172,7 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
         products = service.get_low_stock_products(business, threshold)
         return self.paginate_and_respond(products)
 
+    @extend_schema(responses=ProductSerializer(many=True))
     @action(detail=False, methods=["get"], url_path="out_of_stock")
     def out_of_stock(self, request):
         service = ProductService()
@@ -229,14 +244,25 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
 
         return paginator.get_paginated_response(serializer.data)
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("reason", str, enum=StockLog.ChangeReasons.values),
+            OpenApiParameter("quantity_changed", int),
+            OpenApiParameter("date_from", str, description="ISO date, inclusive"),
+            OpenApiParameter("date_to", str, description="ISO date, inclusive"),
+        ],
+        responses={200: StockLogSerializer(many=True), 400: None},
+    )
     @action(detail=True, methods=["get"], url_path="stock_history")
     def stock_history(self, request, pk=None):
         return self._stock_history(request, pk)
 
+    @extend_schema(exclude=True)
     @action(detail=True, methods=["get"], url_path="stock-history")
     def stock_history_hyphenated(self, request, pk=None):
         return self._stock_history(request, pk)
 
+    @extend_schema(request=StockAdjustmentSerializer, responses={200: ProductSerializer, 400: None})
     @action(detail=True, methods=["post"], url_path="decrease_stock")
     def decrease_stock(self, request, pk=None):
         service = ProductService()
@@ -274,6 +300,7 @@ class ProductViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
         serializer = ProductSerializer(product)
         return Response(serializer.data)
 
+    @extend_schema(request=StockAdjustmentSerializer, responses={200: ProductSerializer, 400: None})
     @action(detail=True, methods=["post"], url_path="increase_stock")
     def increase_stock(self, request, pk=None):
         service = ProductService()

@@ -4,6 +4,8 @@ from urllib.request import urlopen
 from xml.etree import ElementTree
 
 from django.core.cache import cache
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -60,5 +62,17 @@ def get_eur_usd_rate() -> dict:
 class ExchangeRateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        responses=inline_serializer(
+            "ExchangeRate",
+            {
+                "base": serializers.CharField(),
+                "quote": serializers.CharField(),
+                "rate": serializers.FloatField(),
+                "date": serializers.DateField(),
+            },
+        ),
+        description="Daily EUR to USD reference rate from the European Central Bank. Stored amounts are in EUR.",
+    )
     def get(self, request):
         return Response(get_eur_usd_rate())
