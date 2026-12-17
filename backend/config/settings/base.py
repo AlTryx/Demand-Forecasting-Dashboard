@@ -138,7 +138,13 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'Multi-tenant demand forecasting for small retailers. Endpoints below /api/products/ act on the caller\'s active business.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    'ENUM_NAME_OVERRIDES': {
+        'InvitableRoleEnum': [('manager', 'Manager'), ('employee', 'Employee')],
+        'MemberRoleEnum': [('owner', 'Owner'), ('manager', 'Manager'), ('employee', 'Employee')],
+    },
 }
+
+INVITATION_VALID_DAYS = 7
 
 SALES_IMPORT_MAX_BYTES = 200 * 1024 * 1024
 SALES_IMPORT_DIR = BASE_DIR.parent / "var" / "imports"

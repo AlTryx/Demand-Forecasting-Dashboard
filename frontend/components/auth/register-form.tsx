@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { withNext } from "@/lib/auth/next-path"
 import { useState, type FormEvent } from "react"
 import { motion } from "framer-motion"
 import { useAuth } from "@/lib/auth/auth-context"
@@ -17,7 +18,7 @@ const FIELDS = [
 
 type FieldId = (typeof FIELDS)[number]["id"]
 
-export function RegisterForm() {
+export function RegisterForm({ next = null }: { next?: string | null }) {
   const router = useRouter()
   const { register } = useAuth()
   const [values, setValues] = useState<Record<FieldId, string>>({
@@ -36,7 +37,7 @@ export function RegisterForm() {
     setError("")
     try {
       await register(values)
-      router.push("/signin")
+      router.push(withNext("/signin", next))
     } catch (err) {
       const message =
         err instanceof ApiError ? extractFieldErrors(err.data) : null
@@ -102,7 +103,7 @@ export function RegisterForm() {
       <p className="mt-3 text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href="/signin"
+          href={withNext("/signin", next)}
           className="font-medium text-primary underline-offset-2 hover:underline"
         >
           Sign in
