@@ -3,14 +3,12 @@ from decimal import Decimal
 
 import pandas as pd
 from django.db import transaction
-from django.db.models import F, Sum
-from django.db.models.functions import TruncDate
-from django.utils import timezone
+from django.db.models import F
 from rest_framework.exceptions import NotFound
 
 from apps.inventory.services import InventoryService
 from apps.products.models import Product
-from apps.sales.models import DailySales, OrderLine
+from apps.sales.models import DailySales
 from . import ml
 from .models import ForecastResult
 
@@ -37,23 +35,6 @@ class ForecastingService:
         )
 
     @classmethod
-    def run_prediction_pipeline(cls, as_of=None):
-        daily = cls._fetch_sales_data()
-        output = ml.forecast(daily, as_of=as_of or timezone.localdate())
-
-        if output.predictions.empty:
-            logger.warning("No complete week of sales found; nothing to forecast")
-            return False
-
-        if output.report is None:
-            logger.warning("Too little sales history to validate the model; every product gets the naive fallback")
-        else:
-            logger.info(output.report.summary())
-
-        cls._save_predictions(output.predictions)
-        return True
-
-    @classmethod
     def run_for_business(cls, business) -> int:
         daily = cls._fetch_business_sales(business)
         if daily.empty:
@@ -76,18 +57,6 @@ class ForecastingService:
             .iterator(chunk_size=50_000)
         )
         return pd.DataFrame.from_records(rows, columns=["series_id", "date", "quantity"])
-
-    @staticmethod
-    def _fetch_sales_data():
-        sales_qs = (
-            OrderLine.objects.filter(product__isnull=False)
-            .annotate(date=TruncDate('order__created_at'))
-            .values('product_id', 'date')
-            .annotate(quantity=Sum('quantity_sold'))
-            .order_by('product_id', 'date')
-        )
-        daily = pd.DataFrame(list(sales_qs), columns=['product_id', 'date', 'quantity'])
-        return daily.rename(columns={'product_id': 'series_id'})
 
     @staticmethod
     def _save_predictions(predictions):

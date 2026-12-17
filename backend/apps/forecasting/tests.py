@@ -10,7 +10,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.businesses.models import Business
 from apps.products.models import Product
-from apps.sales.models import DailySales, Order, OrderLine
+from apps.sales.models import DailySales
 from apps.sales.tests import make_user
 from rest_framework.test import APIClient
 from . import ml
@@ -173,45 +173,59 @@ class ForecastTests(SimpleTestCase):
         self.assertIsNone(output.report)
 
 
-class ForecastingServiceTests(TestCase):
-    def test_pipeline_saves_one_forecast_per_product_with_sales(self):
-        shop = Business.objects.create(name="Established shop")
+class SmallBusinessTests(TestCase):
+    def sell(self, business, product, start, days, units, vary=0, spread=5):
+        DailySales.objects.bulk_create(
+            DailySales(
+                business=business,
+                product=product,
+                date=start + datetime.timedelta(days=day),
+                units=units + (day + vary) % spread,
+                revenue=units + (day + vary) % spread,
+            )
+            for day in range(days)
+        )
+
+    def test_a_business_with_little_data_gets_a_fallback_and_does_not_block_another(self):
+        start = datetime.date(2024, 1, 1)
+        established = Business.objects.create(name="Established shop")
         products = [
-            Product.objects.create(name=f"Item {i}", category="Food", price=1, current_stock=100, business=shop)
+            Product.objects.create(name=f"Item {i}", category="Food", price=1, current_stock=100, business=established)
             for i in range(8)
         ]
-        new_shop = Business.objects.create(name="New shop")
-        new_product = Product.objects.create(name="New item", category="Food", price=1, current_stock=10, business=new_shop)
-        unsold = Product.objects.create(name="Unsold", category="Food", price=1, current_stock=10, business=shop)
+        for i, product in enumerate(products):
+            self.sell(established, product, start, 40 * 7, 1, vary=i)
+        newcomer = Business.objects.create(name="New shop")
+        new_product = Product.objects.create(name="New item", category="Food", price=1, current_stock=10, business=newcomer)
+        self.sell(newcomer, new_product, start + datetime.timedelta(days=40 * 7 - 14), 14, 3, spread=1)
 
-        start = datetime.datetime(2024, 1, 1, 12, tzinfo=datetime.timezone.utc)
-        weeks = 40
-        lines = []
-        for day in range(weeks * 7):
-            order = Order.objects.create(business=shop, created_at=start + datetime.timedelta(days=day))
-            lines += [
-                OrderLine(order=order, product=product, quantity_sold=1 + (day + i) % 5, unit_price_at_sale=1)
-                for i, product in enumerate(products)
-            ]
-        for day in range(weeks * 7 - 14, weeks * 7):
-            order = Order.objects.create(business=new_shop, created_at=start + datetime.timedelta(days=day))
-            lines.append(OrderLine(order=order, product=new_product, quantity_sold=3, unit_price_at_sale=1))
-        OrderLine.objects.bulk_create(lines)
+        call_command("run_forecast")
 
-        succeeded = ForecastingService.run_prediction_pipeline(as_of=(start + datetime.timedelta(weeks=weeks)).date())
-
-        self.assertTrue(succeeded)
         forecasts = {f.product_id: f for f in ForecastResult.objects.all()}
         self.assertEqual(set(forecasts), {p.id for p in products} | {new_product.id})
-        self.assertNotIn(unsold.id, forecasts)
         self.assertIsNotNone(forecasts[products[0].id].upper_bound)
         self.assertEqual(forecasts[new_product.id].predicted_quantity, 21)
         self.assertIsNone(forecasts[new_product.id].upper_bound)
         self.assertEqual(forecasts[new_product.id].confidence_score, 0)
 
-    def test_pipeline_without_sales_saves_nothing(self):
-        self.assertFalse(ForecastingService.run_prediction_pipeline())
-        self.assertEqual(ForecastResult.objects.count(), 0)
+    def test_one_business_never_changes_what_another_is_forecast(self):
+        start = datetime.date(2024, 1, 1)
+        quiet, busy = (Business.objects.create(name=name) for name in ("Quiet", "Busy"))
+        quiet_product = Product.objects.create(name="Tea", category="Food", price=1, current_stock=1, business=quiet)
+        busy_product = Product.objects.create(name="Tea", category="Food", price=1, current_stock=1, business=busy)
+        self.sell(quiet, quiet_product, start, 6 * 7, 2)
+
+        ForecastingService.run_for_business(quiet)
+        alone = ForecastResult.objects.get(product=quiet_product).predicted_quantity
+        self.sell(busy, busy_product, start, 6 * 7, 500)
+        ForecastingService.run_for_business(busy)
+        ForecastingService.run_for_business(quiet)
+
+        self.assertEqual(ForecastResult.objects.get(product=quiet_product).predicted_quantity, alone)
+
+    def test_evaluate_needs_a_business_or_a_csv(self):
+        with self.assertRaises(CommandError):
+            call_command("evaluate_forecast")
 
 
 class RunForBusinessTests(TestCase):
