@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import F
 from rest_framework.exceptions import NotFound
 
+from apps.analytics.evaluation import evaluate_finished_forecasts
 from apps.inventory.services import InventoryService
 from apps.products.models import Product
 from apps.sales.models import DailySales
@@ -47,7 +48,9 @@ class ForecastingService:
             return 0
         if output.report is not None:
             logger.info(output.report.summary())
-        return cls._save_predictions(output.predictions)
+        saved = cls._save_predictions(output.predictions)
+        evaluate_finished_forecasts(business)
+        return saved
 
     @staticmethod
     def _fetch_business_sales(business):

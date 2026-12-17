@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api/client"
 import type {
+  AccuracyResponse,
   SalesSummary,
   SalesTimeline,
   TopProducts,
@@ -38,6 +39,13 @@ export type TopProductsOptions = {
 export function getTopProducts(token: string, { limit, weeks, orderBy = "revenue" }: TopProductsOptions) {
   return apiFetch<TopProducts>(
     `/api/analytics/top-products/${query({ limit, weeks, order_by: orderBy })}`,
+    { token },
+  )
+}
+
+export function getAccuracy(token: string, productId: number | null) {
+  return apiFetch<AccuracyResponse>(
+    `/api/analytics/accuracy/${query({ product_id: productId })}`,
     { token },
   )
 }
