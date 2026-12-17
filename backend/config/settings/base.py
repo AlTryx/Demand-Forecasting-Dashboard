@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'rest_framework_simplejwt',
+    'drf_spectacular',
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'apps.users',
@@ -131,6 +132,13 @@ REST_FRAMEWORK = {
 }
 
 INVENTORY_OVERSTOCK_DAYS = 60
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Demand Forecasting Dashboard API',
+    'DESCRIPTION': 'Multi-tenant demand forecasting for small retailers. Endpoints below /api/products/ act on the caller\'s active business.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+}
 
 SALES_IMPORT_MAX_BYTES = 200 * 1024 * 1024
 SALES_IMPORT_DIR = BASE_DIR.parent / "var" / "imports"

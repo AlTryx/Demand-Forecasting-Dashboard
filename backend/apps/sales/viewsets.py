@@ -3,7 +3,8 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
-from rest_framework import mixins, viewsets, status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import mixins, serializers, viewsets, status
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser
 from rest_framework.exceptions import ValidationError
@@ -15,6 +16,13 @@ from .serializers import CheckoutSerializer, ImportJobSerializer
 from .services import SalesService
 
 class SalesViewSet(BusinessScopedMixin, viewsets.ViewSet):
+    @extend_schema(
+        request=CheckoutSerializer,
+        responses={
+            201: inline_serializer("CheckoutResult", {"status": serializers.CharField(), "order_id": serializers.IntegerField()}),
+            400: None,
+        },
+    )
     def create(self, request):
         serializer = CheckoutSerializer(data=request.data)
         if serializer.is_valid():
@@ -39,8 +47,15 @@ class SalesImportViewSet(BusinessScopedMixin, mixins.RetrieveModelMixin, viewset
     parser_classes = [MultiPartParser]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return ImportJob.objects.none()
         return ImportJob.objects.filter(business=self.business)
 
+    @extend_schema(
+        request={"multipart/form-data": inline_serializer("SalesImportUpload", {"file": serializers.FileField()})},
+        responses={202: ImportJobSerializer, 400: None, 409: None},
+        description="Upload a CSV with the columns date, product, units, revenue. Revenue is read as EUR. Owner or manager only.",
+    )
     def create(self, request):
         business = self.business
         upload = request.FILES.get("file")

@@ -40,5 +40,6 @@ class StockLogSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-# TO DO: class StockSerializer(serializers.Serializer):
-#     amount = serializers.IntegerField(min_value=1)
+class StockAdjustmentSerializer(serializers.Serializer):
+    amount = serializers.IntegerField(min_value=1)
+    reason = serializers.ChoiceField(choices=StockLog.ChangeReasons.choices)

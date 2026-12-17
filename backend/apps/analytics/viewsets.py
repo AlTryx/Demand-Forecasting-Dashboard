@@ -1,8 +1,10 @@
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.tenancy import BusinessScopedMixin
+from .schemas import SalesSummarySerializer, SalesTimelineSerializer, TopProductsSerializer
 from .services import AnalyticsService
 
 DEFAULT_TIMELINE_WEEKS = 12
@@ -25,18 +27,37 @@ class AnalyticsView(BusinessScopedMixin, APIView):
 
 
 class SummaryView(AnalyticsView):
+    @extend_schema(
+        parameters=[OpenApiParameter("product_id", int, description="Only this product")],
+        responses=SalesSummarySerializer,
+    )
     def get(self, request):
         service, _ = self.service_and_params(request)
         return Response(service.summary())
 
 
 class TimelineView(AnalyticsView):
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("product_id", int, description="Only this product"),
+            OpenApiParameter("weeks", int, description="Weeks of history, 1 to 104 (default 12)"),
+        ],
+        responses=SalesTimelineSerializer,
+    )
     def get(self, request):
         service, params = self.service_and_params(request)
         return Response(service.timeline(params.get("weeks", DEFAULT_TIMELINE_WEEKS)))
 
 
 class TopProductsView(AnalyticsView):
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("limit", int, description="1 to 50 (default 5)"),
+            OpenApiParameter("weeks", int, description="Only the last N complete weeks"),
+            OpenApiParameter("order_by", str, enum=["units", "revenue"], description="Default revenue"),
+        ],
+        responses=TopProductsSerializer,
+    )
     def get(self, request):
         service, params = self.service_and_params(request, use_product=False)
         return Response(service.top_products(params["limit"], params.get("weeks"), params["order_by"]))

@@ -1,3 +1,4 @@
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -20,6 +21,7 @@ class BusinessViewSet(viewsets.ViewSet):
     def _list_context(self, request):
         return {"active_business_id": request.user.active_business_id}
 
+    @extend_schema(responses=BusinessListSerializer(many=True))
     def list(self, request):
         """All businesses this user is a member of, the active one first."""
         memberships = sorted(
@@ -29,6 +31,7 @@ class BusinessViewSet(viewsets.ViewSet):
         serializer = BusinessListSerializer(memberships, many=True, context=self._list_context(request))
         return Response(serializer.data)
 
+    @extend_schema(request=BusinessCreateSerializer, responses={201: BusinessListSerializer, 400: None})
     @transaction.atomic
     def create(self, request):
         """Create a new business, make the current user its owner and switch to it."""
@@ -51,6 +54,11 @@ class BusinessViewSet(viewsets.ViewSet):
             status=status.HTTP_201_CREATED,
         )
 
+    @extend_schema(
+        request=None,
+        parameters=[OpenApiParameter("id", int, OpenApiParameter.PATH)],
+        responses={200: BusinessListSerializer, 404: None},
+    )
     @action(detail=True, methods=["post"], url_path="activate")
     def activate(self, request, pk=None):
         """Switch the caller's active business to the given business id."""
@@ -64,6 +72,7 @@ class BusinessViewSet(viewsets.ViewSet):
         self._set_active_business(request, membership.business)
         return Response(BusinessListSerializer(membership, context=self._list_context(request)).data)
 
+    @extend_schema(responses=BusinessMeSerializer)
     @action(detail=False, methods=["get"], url_path="me")
     def me(self, request):
         """Returns the currently active business for this user."""
