@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { AlertCircle, LogOut, Menu } from "lucide-react"
 import { useAuth } from "@/lib/auth/auth-context"
 import {
+  useAccuracy,
   useForecasts,
   useSalesSummary,
   useSalesTimeline,
@@ -14,6 +15,7 @@ import type { ProductRef } from "@/lib/types/analytics"
 import { Sidebar } from "./sidebar"
 import { KpiCards } from "./kpi-cards"
 import { TimelineChart } from "./timeline-chart"
+import { AccuracyCard } from "./accuracy-card"
 import { ForecastTable } from "./forecast-table"
 import { CommandSearch } from "./command-search"
 import ForecastAnalyticsGrid from "./forecast-analytics-grid"
@@ -43,6 +45,7 @@ export function Dashboard() {
   const sidebarTop = useTopProducts({ limit: SIDEBAR_PRODUCTS, orderBy: "revenue" }, version)
   const shareTop = useTopProducts({ limit: SHARE_PRODUCTS, weeks: SHARE_WEEKS, orderBy: "units" }, version)
   const forecasts = useForecasts(selectedId, version)
+  const accuracy = useAccuracy(selectedId, version)
 
   const handleLogout = () => {
     logout()
@@ -148,6 +151,7 @@ export function Dashboard() {
               <>
                 <KpiCards summary={summary.data} forecast={timeline.data?.forecast ?? null} isOverview={!selected} />
                 <TimelineChart timeline={timeline.data} avgUnitPrice={summary.data?.avg_unit_price ?? null} />
+                <AccuracyCard accuracy={accuracy.data} showProducts={!selected} />
                 {!selected && (
                   <ForecastAnalyticsGrid
                     topProducts={shareTop.data}

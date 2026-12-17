@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from apps.businesses.models import Business
 from apps.forecasting.models import ForecastResult
+from apps.analytics.models import EvaluationMetric
 from apps.inventory.models import Inventory
 from apps.products.models import Product, StockLog
 from apps.sales.models import DailySales, ImportJob, Order
@@ -63,6 +64,9 @@ class TenantIsolationTests(TestCase):
             predicted_quantity=280,
             horizon=ForecastResult.HorizonOptions.ONE_WEEK,
             confidence_score=0.9,
+        )
+        EvaluationMetric.objects.create(
+            forecast_result=cls.bobs_forecast, actual_quantity_sold=300, absolute_error=20, percentage_error=6.67, bias=-20
         )
         cls.bobs_inventory = Inventory.objects.create(product=cls.bobs_product, days_of_stock_left=9)
         cls.bobs_import = ImportJob.objects.create(
@@ -188,6 +192,19 @@ class TenantIsolationTests(TestCase):
         self.assert_no_bob_data(top)
         self.assert_no_bob_data(timeline)
 
+    def test_accuracy_never_includes_another_shops_evaluations(self):
+        response = self.client.get("/api/analytics/accuracy/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["overall"]["evaluated"], 0)
+        self.assertEqual(response.data["weeks"], [])
+        self.assertEqual(response.data["products"], [])
+
+    def test_accuracy_for_another_shops_product_is_not_found(self):
+        response = self.client.get("/api/analytics/accuracy/", {"product_id": self.bobs_product.id})
+
+        self.assertEqual(response.status_code, 404)
+
     def test_analytics_for_another_shops_product_are_not_found(self):
         for endpoint in ("summary", "timeline"):
             with self.subTest(endpoint):
@@ -215,6 +232,7 @@ class NoActiveBusinessTests(TestCase):
         ("get", "/api/analytics/summary/", None),
         ("get", "/api/analytics/timeline/", None),
         ("get", "/api/analytics/top-products/", None),
+        ("get", "/api/analytics/accuracy/", None),
     ]
 
     def test_every_business_scoped_endpoint_gives_the_same_403(self):
