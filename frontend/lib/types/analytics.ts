@@ -100,3 +100,27 @@ export type ForecastResult = {
 export type RunForecastResponse = {
   forecasts_created: number
 }
+
+// ── GET /api/analytics/accuracy/?product_id=&date_from=&date_to= ─────────────
+
+export type AccuracyFigures = {
+  evaluated: number
+  wape: number | null
+  accuracy: number | null
+  bias: number
+  accurate_share: number | null
+}
+
+export type AccuracyWeek = {
+  week_start: string
+  predicted: number
+  actual: number
+}
+
+export type AccuracyProduct = AccuracyFigures & ProductRef
+
+export type AccuracyResponse = {
+  overall: AccuracyFigures
+  weeks: AccuracyWeek[]
+  products: AccuracyProduct[]
+}

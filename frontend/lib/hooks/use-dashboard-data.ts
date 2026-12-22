@@ -2,6 +2,7 @@
 
 import { useCallback } from "react"
 import {
+  getAccuracy,
   getSalesSummary,
   getSalesTimeline,
   getTopProducts,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/api/analytics-service"
 import { listForecasts } from "@/lib/api/forecasting-service"
 import type {
+  AccuracyResponse,
   ForecastResult,
   SalesSummary,
   SalesTimeline,
@@ -46,4 +48,12 @@ export function useForecasts(productId: number | null, version: number) {
     [productId, version],
   )
   return useApiData<ForecastResult[]>(fetcher)
+}
+
+export function useAccuracy(productId: number | null, version: number) {
+  const fetcher = useCallback(
+    (token: string) => getAccuracy(token, productId),
+    [productId, version],
+  )
+  return useApiData<AccuracyResponse>(fetcher)
 }

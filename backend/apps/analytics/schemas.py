@@ -51,3 +51,29 @@ class TopProductsSerializer(serializers.Serializer):
     other = OtherProductsSerializer()
     total_units = serializers.IntegerField()
     total_revenue = serializers.FloatField()
+
+
+class AccuracyFiguresSerializer(serializers.Serializer):
+    evaluated = serializers.IntegerField()
+    wape = serializers.FloatField(allow_null=True)
+    accuracy = serializers.FloatField(allow_null=True)
+    bias = serializers.IntegerField()
+    accurate_share = serializers.FloatField(allow_null=True)
+
+
+class AccuracyWeekSerializer(serializers.Serializer):
+    week_start = serializers.DateField()
+    predicted = serializers.IntegerField()
+    actual = serializers.IntegerField()
+
+
+class AccuracyProductSerializer(AccuracyFiguresSerializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    sku = serializers.CharField(allow_null=True)
+
+
+class AccuracySerializer(serializers.Serializer):
+    overall = AccuracyFiguresSerializer()
+    weeks = AccuracyWeekSerializer(many=True)
+    products = AccuracyProductSerializer(many=True)
