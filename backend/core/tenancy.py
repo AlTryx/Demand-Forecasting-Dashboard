@@ -19,7 +19,7 @@ def get_active_membership(request):
         if user.is_authenticated and user.active_business_id is not None:
             membership = (
                 BusinessUser.objects.select_related("business")
-                .filter(user=user, business_id=user.active_business_id)
+                .filter(user=user, business_id=user.active_business_id, status=BusinessUser.Statuses.ACTIVE)
                 .first()
             )
         request._active_membership = membership
@@ -45,14 +45,19 @@ class HasRequiredRole(BasePermission):
     message = "Your role does not allow this. Ask an owner or a manager."
 
     def has_permission(self, request, view):
-        if getattr(view, "action", None) not in view.manager_actions:
-            return True
-        return get_active_membership(request).role in MANAGING_ROLES
+        action = getattr(view, "action", None)
+        role = get_active_membership(request).role
+        if action in view.owner_actions:
+            return role == BusinessUser.Roles.OWNER
+        if action in view.manager_actions:
+            return role in MANAGING_ROLES
+        return True
 
 
 class BusinessScopedMixin:
     permission_classes = [IsAuthenticated, HasActiveBusiness, HasRequiredRole]
     manager_actions = frozenset()
+    owner_actions = frozenset()
 
     @property
     def business(self):

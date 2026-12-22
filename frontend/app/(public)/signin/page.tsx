@@ -1,11 +1,17 @@
 import { LoginForm } from "@/components/auth/login-form"
 import { RedirectIfAuthenticated } from "@/components/auth/route-guard"
+import { safeNextPath } from "@/lib/auth/next-path"
 
-export default function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>
+}) {
+  const next = safeNextPath((await searchParams).next)
   return (
-    <RedirectIfAuthenticated>
+    <RedirectIfAuthenticated to={next ?? "/dashboard"}>
       <div className="flex flex-1 items-center justify-center px-4 py-16">
-        <LoginForm />
+        <LoginForm next={next} />
       </div>
     </RedirectIfAuthenticated>
   )

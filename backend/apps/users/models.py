@@ -47,6 +47,10 @@ class User(AbstractUser, TimeStampedModel):
         return self.username
 
 class BusinessUser(TimeStampedModel):
+    class Statuses(models.TextChoices):
+        ACTIVE = "active", "Active"
+        SUSPENDED = "suspended", "Suspended"
+
     class Roles(models.TextChoices):
         MANAGER = "manager", "Manager"
         OWNER = "owner", "Owner"
@@ -55,6 +59,7 @@ class BusinessUser(TimeStampedModel):
     user = models.ForeignKey('users.User', on_delete=models.CASCADE)
     business = models.ForeignKey('businesses.Business', on_delete=models.CASCADE)
     role = models.CharField(max_length=30, choices=Roles.choices, default=Roles.EMPLOYEE)
+    status = models.CharField(max_length=20, choices=Statuses.choices, default=Statuses.ACTIVE)
 
     class Meta:
         constraints = [

@@ -6,8 +6,9 @@ import { useState, type FormEvent } from "react"
 import { motion } from "framer-motion"
 import { useAuth } from "@/lib/auth/auth-context"
 import { ApiError } from "@/lib/api/client"
+import { withNext } from "@/lib/auth/next-path"
 
-export function LoginForm() {
+export function LoginForm({ next = null }: { next?: string | null }) {
   const router = useRouter()
   const { login } = useAuth()
   const [username, setUsername] = useState("")
@@ -21,7 +22,7 @@ export function LoginForm() {
     setError("")
     try {
       await login(username, password)
-      router.push("/dashboard")
+      router.push(next ?? "/dashboard")
     } catch (err) {
       if (err instanceof ApiError && err.status === 0) {
         setError("Could not reach the server. Please try again.")
@@ -105,7 +106,7 @@ export function LoginForm() {
       <p className="mt-3 text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
         <Link
-          href="/signup"
+          href={withNext("/signup", next)}
           className="font-medium text-primary underline-offset-2 hover:underline"
         >
           Sign up today!
