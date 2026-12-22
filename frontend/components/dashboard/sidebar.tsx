@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShoppingCart,
   TrendingUp,
   Users,
   X,
@@ -200,6 +201,14 @@ export function Sidebar({
                   icon={Boxes}
                   label="Manage products"
                   onClick={() => router.push("/products")}
+                />
+              </li>
+              <li>
+                <RailButton
+                  collapsed={collapsed}
+                  icon={ShoppingCart}
+                  label="Record a sale"
+                  onClick={() => router.push("/sales/new")}
                 />
               </li>
               <li>
