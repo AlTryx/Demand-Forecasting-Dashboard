@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import { Loader2, Search, X } from "lucide-react"
 import { searchProducts } from "@/lib/api/products-service"
 import { getAccessToken } from "@/lib/auth/tokens"
@@ -126,7 +127,7 @@ export function CommandSearch({ open, onOpenChange, onSelect, suggestions }: Com
                 <Search className="size-5" />
             </button>
 
-            {open && (
+            {open && createPortal(
                 <>
                     <div
                         className="fixed inset-0 z-50 bg-black/50"
@@ -221,7 +222,8 @@ export function CommandSearch({ open, onOpenChange, onSelect, suggestions }: Com
                             )}
                         </div>
                     </div>
-                </>
+                </>,
+                document.body
             )}
         </>
     )
